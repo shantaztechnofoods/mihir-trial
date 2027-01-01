@@ -1650,6 +1650,7 @@ export default function App() {
                               onDeleteBOM={guarded.deleteBOM}
                               archivedItems={archivedItems} onRestoreItem={guarded.restoreItemRow}
                               onBulkAddItems={handleBulkAddItems}
+                              currentUser={currentUser} setArchivedItems={setArchivedItems}
                               canClearDemoData={isAdminUser(currentUser)}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
     inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={handleAddInward} onInwardSave={handleInwardSave} appInwardLog={inwardLog} canDo={canDo} userKey={currentUser?.id || ""}

@@ -1,0 +1,317 @@
+// Item Master sheet import / export (owner 2027-01-01 15:16–15:37) — pure rules in
+// src/modules/item-master/itemSheetIO.js, plus the real fixture files in tests/fixtures/item-import
+// (5000-row xlsx / csv / header offset / old .xls, error mix, min-stock re-import, multi-column).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as XLSX from "xlsx";
+import {
+  normNickname, looseKey, suggestMapping, detectHeaderRowIndex, sheetFromAoa, parseFieldValue, FIELD_BY_KEY,
+  buildImportPlan, toRpcRows, buildExportAoa, buildExportMetaAoa, readExportMeta, exportColumns, applyPlanLocal,
+  undoBatchLocal, errorRowsAoa, isItemSheetAdmin, statusFor, chunk, flattenItems,
+} from "../src/modules/item-master/itemSheetIO.js";
+
+const FX = new URL("./fixtures/item-import/", import.meta.url);
+const readAoa = (name) => {
+  const wb = XLSX.read(readFileSync(new URL(name, FX)), { type: "buffer" });
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", blankrows: true, raw: true });
+};
+const planFor = (aoa, items = {}, extra = {}) => {
+  const hi = detectHeaderRowIndex(aoa);
+  const sheet = sheetFromAoa(aoa, hi);
+  return { sheet, plan: buildImportPlan({ rows: sheet.rows, mapping: suggestMapping(sheet.headers), items, ...extra }) };
+};
+const item = (o) => ({ id: o.id || `id-${o.code}`, code: o.code, nickname: o.nickname || "", name: o.name || o.code, category: o.category || "Mechanical", unit: o.unit ?? "Nos", stock: o.stock ?? 0, min: o.min ?? 0, location: o.location || "", history: o.history || [], ...o });
+
+test("normalisation: case and spaces are the same nickname; punctuation is only a near-duplicate", () => {
+  assert.equal(normNickname("  SS   Bolt 10 "), "ss bolt 10");
+  assert.equal(normNickname("SS BOLT 10"), normNickname("ss bolt 10"));
+  assert.notEqual(normNickname("ss bolt-10"), normNickname("SS Bolt 10"));
+  assert.equal(looseKey("ss bolt-10"), looseKey("SS Bolt 10"));
+});
+
+test("header auto-mapping: fuzzy names, any order, unknown columns ignored", () => {
+  const m = suggestMapping(["min stk", "NICKNAME", "Unit ", "Location/Rack", "Category", "Remarks"]);
+  assert.deepEqual(m, { 0: "min", 1: "nickname", 2: "unit", 3: "location", 4: "category" });
+  assert.deepEqual(suggestMapping(["Nick Name", "Stock Qty"]), { 0: "nickname", 1: "stock" });
+  assert.equal(suggestMapping(["Min Stock"])[0], "min");
+  assert.equal(suggestMapping(["Item Name", "Reorder Level", "GST %"])[1], "reorderLevel");
+});
+
+test("header row detection skips title rows (file with header on row 4)", () => {
+  const aoa = readAoa("start_5000_headeroffset.xlsx");
+  assert.equal(detectHeaderRowIndex(aoa), 3);
+});
+
+test("value parsing: numbers, thousand separators, negatives, text, Yes/No, GST", () => {
+  const st = FIELD_BY_KEY.stock;
+  assert.deepEqual(parseFieldValue(st, " 12 "), { value: 12 });
+  assert.deepEqual(parseFieldValue(st, "1,200"), { value: 1200 });
+  assert.deepEqual(parseFieldValue(st, 12.5), { value: 12.5 });
+  assert.ok(parseFieldValue(st, "10 pcs").error);
+  assert.ok(parseFieldValue(st, -5).error);
+  assert.ok(parseFieldValue(st, "").empty);
+  assert.equal(parseFieldValue(FIELD_BY_KEY.isCritical, "yes").value, true);
+  assert.ok(parseFieldValue(FIELD_BY_KEY.isCritical, "maybe").error);
+  assert.equal(parseFieldValue(FIELD_BY_KEY.gstRate, "18%").value, 18);
+  assert.ok(parseFieldValue(FIELD_BY_KEY.gstRate, "17").error);
+});
+
+test("empty-cell rule: an empty cell never changes an existing value; only mapped columns change", () => {
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A", stock: 10, min: 5, unit: "Nos", location: "R1" })] };
+  const rows = [{ rowNo: 2, cells: ["Bolt A", "", "7", ""] }];
+  const p = buildImportPlan({ rows, mapping: { 0: "nickname", 1: "stock", 2: "min", 3: "unit" }, items });
+  assert.equal(p.rows[0].status, "update");
+  assert.deepEqual(p.rows[0].changes, { min: 7 });
+  assert.deepEqual(p.rows[0].diffs.map((d) => [d.field, d.old, d.new]), [["min", 5, 7]]);
+  const rpc = toRpcRows(p);
+  assert.deepEqual(rpc[0].changes, { min_stock: 7 });
+  assert.equal(rpc[0].expected_stock, null);
+});
+
+test("same values → No change; case / spacing of the nickname is not a change", () => {
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A", stock: 10 })] };
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["  BOLT   a ", 10] }], mapping: { 0: "nickname", 1: "stock" }, items });
+  assert.equal(p.rows[0].status, "nochange");
+  assert.equal(p.canApply, false);
+});
+
+test("new item: empty stock → 0, empty unit stays blank, code = file code else nickname (never invented)", () => {
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["New X", "", ""] }, { rowNo: 3, cells: ["New Y", "4", "C-9"] }], mapping: { 0: "nickname", 1: "stock", 2: "code" }, items: {} });
+  assert.deepEqual(p.rows[0].changes, { nickname: "New X", stock: 0 });
+  assert.deepEqual(toRpcRows(p)[1].changes, { stock: 4, code: "C-9", nickname: "New Y" });
+  const { grouped } = applyPlanLocal({}, p, { batchId: "b1" });
+  const x = flattenItems(grouped).find((i) => i.nickname === "New X");
+  assert.equal(x.code, "New X"); assert.equal(x.unit, ""); assert.equal(x.stock, 0);
+  assert.equal(flattenItems(grouped).find((i) => i.nickname === "New Y").code, "C-9");
+});
+
+test("new item whose code (or nickname-as-code) is already taken is an error", () => {
+  const items = { Mechanical: [item({ code: "BOLT A", nickname: "" , name: "Something"})] };
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A"] }], mapping: { 0: "nickname" }, items });
+  assert.equal(p.rows[0].status, "error");
+});
+
+test("duplicates in the file: every occurrence is an error; skipping one fixes the other", () => {
+  const rows = [{ rowNo: 2, cells: ["Bolt A", 1] }, { rowNo: 3, cells: ["bolt  a", 2] }, { rowNo: 4, cells: ["Nut", 3] }];
+  const mapping = { 0: "nickname", 1: "stock" };
+  let p = buildImportPlan({ rows, mapping, items: {} });
+  assert.deepEqual(p.rows.map((r) => r.status), ["error", "error", "new"]);
+  assert.equal(p.canApply, false);
+  p = buildImportPlan({ rows, mapping, items: {}, skips: new Set([3]) });
+  assert.deepEqual(p.rows.map((r) => r.status), ["new", "skipped", "new"]);
+  assert.equal(p.canApply, true);
+});
+
+test("inline edit fixes a bad value without re-reading the file", () => {
+  const rows = [{ rowNo: 2, cells: ["Bolt A", "abc"] }];
+  const mapping = { 0: "nickname", 1: "stock" };
+  assert.equal(buildImportPlan({ rows, mapping, items: {} }).rows[0].status, "error");
+  const p = buildImportPlan({ rows, mapping, items: {}, edits: { 2: { stock: "12" } } });
+  assert.equal(p.rows[0].status, "new"); assert.equal(p.rows[0].changes.stock, 12);
+});
+
+test("near-duplicates warn (yellow) and Mark as same turns a new row into an update that sets the nickname", () => {
+  const items = { Mechanical: [item({ code: "SSB10", name: "SS Bolt 10", nickname: "" })] };
+  const mapping = { 0: "nickname", 1: "stock" };
+  const rows = [{ rowNo: 2, cells: ["ss bolt-10", 5] }];
+  let p = buildImportPlan({ rows, mapping, items });
+  assert.equal(p.rows[0].status, "new");
+  assert.equal(p.rows[0].warnings.length, 1);
+  assert.equal(p.rows[0].candidate.code, "SSB10");
+  p = buildImportPlan({ rows, mapping, items, sameAs: { 2: "id-SSB10" } });
+  assert.equal(p.rows[0].status, "update");
+  assert.deepEqual(p.rows[0].changes, { nickname: "ss bolt-10", stock: 5 });
+  // within the file
+  const q = buildImportPlan({ rows: [{ rowNo: 2, cells: ["SS Bolt 10", 1] }, { rowNo: 3, cells: ["ss bolt-10", 2] }], mapping, items: {} });
+  assert.deepEqual(q.rows.map((r) => r.status), ["new", "new"]);
+  assert.equal(q.rows[1].warnings.length, 1);
+});
+
+test("a code in the file never changes an existing item's code (warning only)", () => {
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A" })] };
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A", "ZZ"] }], mapping: { 0: "nickname", 1: "code" }, items });
+  assert.equal(p.rows[0].status, "nochange");
+  assert.equal(p.rows[0].warnings.length, 1);
+});
+
+test("stale-file guard: stock changed after export warns, and the preview's stock is sent for compare-and-set", () => {
+  const items = { Mechanical: [item({ id: "u1", code: "A1", nickname: "Bolt A", stock: 15 })] };
+  const meta = readExportMeta(buildExportMetaAoa([{ ...items.Mechanical[0], stock: 10 }]));
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A", 12] }], mapping: { 0: "nickname", 1: "stock" }, items, meta });
+  assert.equal(p.rows[0].stale, true); assert.equal(p.counts.stale, 1);
+  assert.equal(toRpcRows(p)[0].expected_stock, 15);
+  // local apply refuses when the stock moved between preview and apply (nothing half-applied)
+  const moved = { Mechanical: [{ ...items.Mechanical[0], stock: 16 }] };
+  assert.throws(() => applyPlanLocal(moved, p, { batchId: "b" }), /STALE/);
+});
+
+test("export: nickname always first; blank template has headers only; meta sheet round-trips", () => {
+  assert.deepEqual(exportColumns(["min", "nickname", "stock"]), ["nickname", "min", "stock"]);
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A", stock: 3, min: 2, isCritical: true })] };
+  const aoa = buildExportAoa(items, ["stock", "min", "isCritical"]);
+  assert.deepEqual(aoa, [["Nickname", "Stock", "Minimum Stock", "Critical"], ["Bolt A", 3, 2, "Yes"]]);
+  assert.deepEqual(buildExportAoa(items, ["stock"], { withData: false }), [["Nickname", "Stock"]]);
+  const meta = readExportMeta(buildExportMetaAoa(items));
+  assert.equal(meta.byId.get("id-A1"), 3);
+  // the export re-imports with the same mapping and no changes
+  const sheet = sheetFromAoa(aoa, detectHeaderRowIndex(aoa));
+  const p = buildImportPlan({ rows: sheet.rows, mapping: suggestMapping(sheet.headers), items });
+  assert.equal(p.counts.nochange, 1);
+});
+
+test("local apply + undo restores previous values exactly; created items are archived; history labels", () => {
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A", stock: 10, min: 5, history: [{ change: 10 }] }), item({ code: "B1", nickname: "Nut B", stock: 0, min: 0 })] };
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A", 12, 7] }, { rowNo: 3, cells: ["Nut B", 4, ""] }, { rowNo: 4, cells: ["New C", "", ""] }], mapping: { 0: "nickname", 1: "stock", 2: "min" }, items });
+  assert.deepEqual([p.counts.new, p.counts.update], [1, 2]);
+  const { grouped, batch, stockEvents } = applyPlanLocal(items, p, { batchId: "b1" });
+  const a = flattenItems(grouped).find((i) => i.code === "A1");
+  assert.deepEqual([a.stock, a.min, a.unit], [12, 7, "Nos"]);
+  assert.equal(stockEvents.find((e) => e.code === "A1").label, "Stock correction (import)");
+  assert.equal(stockEvents.find((e) => e.code === "B1").label, "Opening stock");
+  assert.deepEqual(batch.rows.find((r) => r.code === "A1").previous, { stock: 10, min: 5 });
+  const u = undoBatchLocal(grouped, batch);
+  assert.equal(u.ok, true);
+  const a2 = flattenItems(u.grouped).find((i) => i.code === "A1");
+  assert.deepEqual([a2.stock, a2.min], [10, 5]);
+  assert.equal(flattenItems(u.grouped).some((i) => i.code === "New C"), false);
+  assert.equal(u.archivedRows[0].item.code, "New C");
+  assert.equal(a2.status, statusFor(10, 5));
+});
+
+test("undo refuses (changes nothing) when an item changed after the import, or after 24 hours", () => {
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A", stock: 10, min: 5 })] };
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A", 7] }], mapping: { 0: "nickname", 1: "min" }, items });
+  const { grouped, batch } = applyPlanLocal(items, p, { batchId: "b1" });
+  const edited = { Mechanical: grouped.Mechanical.map((i) => ({ ...i, min: 9 })) };
+  const r = undoBatchLocal(edited, batch);
+  assert.equal(r.ok, false); assert.match(r.error, /changed after the import/);
+  const late = undoBatchLocal(grouped, batch, { now: new Date(Date.now() + 25 * 3600 * 1000) });
+  assert.equal(late.ok, false); assert.match(late.error, /24 hours/);
+});
+
+test("error rows sheet carries the row number, the original cells and the problem", () => {
+  const p = buildImportPlan({ rows: [{ rowNo: 5, cells: ["", 3] }], mapping: { 0: "nickname", 1: "stock" }, items: {} });
+  const aoa = errorRowsAoa(["Nick Name", "Stock"], p);
+  assert.deepEqual(aoa[0], ["Row", "Nick Name", "Stock", "Problem"]);
+  assert.equal(aoa[1][0], 5); assert.match(aoa[1][3], /Nickname is empty/);
+});
+
+test("admin only: Super Admin / Admin; chunking for 5000 rows", () => {
+  assert.equal(isItemSheetAdmin({ role: "super_admin" }), true);
+  assert.equal(isItemSheetAdmin({ role: "Admin" }), true);
+  assert.equal(isItemSheetAdmin({ role: "Store Manager" }), false);
+  assert.equal(isItemSheetAdmin({ role: "Purchase Manager" }), false);
+  assert.equal(isItemSheetAdmin(null), false);
+  assert.deepEqual(chunk(Array.from({ length: 5000 }), 2000).map((c) => c.length), [2000, 2000, 1000]);
+});
+
+// ── real fixture files ──
+const startItems = () => {
+  const aoa = readAoa("start_5000.xlsx");
+  const { plan } = planFor(aoa);
+  return applyPlanLocal({}, plan, { batchId: "start" }).grouped;
+};
+
+for (const f of ["start_5000.xlsx", "start_5000.csv", "start_5000_headeroffset.xlsx"]) {
+  test(`fixture ${f}: 5000 New on an empty Item Master, under 1 second to plan`, () => {
+    const aoa = readAoa(f);
+    const t0 = performance.now();
+    const { plan } = planFor(aoa);
+    const ms = performance.now() - t0;
+    assert.deepEqual([plan.counts.new, plan.counts.update, plan.counts.error], [5000, 0, 0]);
+    assert.equal(plan.rows.filter((r) => r.changes.stock === 0).length >= 150, true);
+    assert.ok(ms < 1000, `plan took ${ms} ms`);
+    console.log(`  [timing] ${f}: plan ${Math.round(ms)} ms`);
+  });
+}
+
+test("fixture start_small_legacy.xls: 50 New; after the 5000 start import all 50 are No change", () => {
+  const aoa = readAoa("start_small_legacy.xls");
+  assert.equal(planFor(aoa).plan.counts.new, 50);
+  assert.equal(planFor(aoa, startItems()).plan.counts.nochange, 50);
+});
+
+test("fixture errors_mix.xlsx against the 5000 items (owner rule: punctuation variants warn, not merge)", () => {
+  const { plan } = planFor(readAoa("errors_mix.xlsx"), startItems());
+  const byRow = new Map(plan.rows.map((r) => [r.rowNo, r]));
+  for (const n of [10, 138, 19, 104, 51, 72, 96, 130, 171, 184, 81, 22, 88, 161, 77, 48, 186, 197]) assert.equal(byRow.get(n).status, "error", `row ${n}`);
+  for (const n of [28, 169, 107, 112, 201, 196, 109, 27, 46]) assert.equal(byRow.get(n).status, "new", `row ${n}`);
+  assert.equal(byRow.get(169).changes.stock, 12); assert.equal(byRow.get(107).changes.stock, 1200); assert.equal(byRow.get(28).changes.stock, 0);
+  // "ss  bolt-10" / "aps-200 controller" / "chakri_bolt m8" / "wire 2 5 sqmm red": near-duplicates → New with a yellow warning
+  for (const n of [44, 70, 165, 62]) { assert.equal(byRow.get(n).status, "new", `row ${n}`); assert.ok(byRow.get(n).warnings.length, `row ${n} warns`); }
+  for (const n of [95, 192, 174, 133]) assert.notEqual(byRow.get(n).status, "update");
+  assert.equal(plan.counts.update, 25); assert.equal(plan.counts.nochange, 10);
+  // vs the fixture README (which merges - _ . into a space): 8 punctuation-variant rows are New + warning, not Error
+  assert.equal(plan.counts.error, 18);
+  assert.equal(plan.counts.new, 147);
+});
+
+test("fixture minstock_update_200.xlsx: only Minimum Stock changes; no stock changes; empty min → no change", () => {
+  const items = startItems();
+  const { plan } = planFor(readAoa("minstock_update_200.xlsx"), items);
+  assert.equal(plan.rows.every((r) => !("stock" in r.changes) || r.status === "new"), true);
+  for (const r of plan.rows.filter((x) => x.status === "update")) assert.deepEqual(Object.keys(r.changes), ["min"]);
+  for (const n of [48, 102, 131, 143, 153, 179, 191, 196, 197, 198]) assert.equal(plan.rows.find((r) => r.rowNo === n).status, "nochange");
+  // 5 UPPER / spaced spellings match exactly; 5 dash spellings are near-duplicates (New + Mark as same)
+  assert.equal(plan.counts.update, 195); assert.equal(plan.counts.nochange, 10);
+  const dash = plan.rows.filter((r) => r.status === "new" && r.candidate);
+  assert.equal(dash.length, 5);
+  const sameAs = Object.fromEntries(dash.map((r) => [r.rowNo, r.candidate.id || r.candidate.code]));
+  const fixed = buildImportPlan({ rows: planFor(readAoa("minstock_update_200.xlsx")).sheet.rows, mapping: { 0: "nickname", 1: "min" }, items, sameAs });
+  assert.equal(fixed.counts.update, 200); assert.equal(fixed.counts.new, 2);
+  // apply: stock of every item unchanged
+  const before = new Map(flattenItems(items).map((i) => [i.code, i.stock]));
+  const { grouped } = applyPlanLocal(items, fixed, { batchId: "m" });
+  assert.equal(flattenItems(grouped).filter((i) => before.has(i.code)).every((i) => i.stock === before.get(i.code)), true);
+});
+
+test("fixture multi_column_update.xlsx: 95 Update, 5 No change, blank cells keep old values", () => {
+  const { sheet, plan } = planFor(readAoa("multi_column_update.xlsx"), startItems());
+  assert.deepEqual(Object.values(suggestMapping(sheet.headers)).sort(), ["category", "location", "min", "nickname", "unit"]);
+  assert.deepEqual([plan.counts.update, plan.counts.nochange, plan.counts.error, plan.counts.new], [95, 5, 0, 0]);
+});
+
+test("5000-row timing: plan + local apply + undo", () => {
+  const aoa = readAoa("start_5000.xlsx");
+  const t0 = performance.now();
+  const { plan } = planFor(aoa);
+  const t1 = performance.now();
+  const { grouped, batch } = applyPlanLocal({}, plan, { batchId: "t" });
+  const t2 = performance.now();
+  const reStock = buildImportPlan({ rows: sheetFromAoa(aoa, 0).rows.map((r) => ({ ...r, cells: [r.cells[0], (Number(r.cells[1]) || 0) + 1] })), mapping: { 0: "nickname", 1: "stock" }, items: grouped });
+  const t3 = performance.now();
+  assert.equal(reStock.counts.update, 5000);
+  const u = undoBatchLocal(grouped, batch);
+  const t4 = performance.now();
+  assert.equal(u.ok, true); assert.equal(flattenItems(u.grouped).length, 0);
+  console.log(`  [timing] 5000 rows: plan ${Math.round(t1 - t0)} ms · local apply ${Math.round(t2 - t1)} ms · re-plan 5000 updates ${Math.round(t3 - t2)} ms · undo ${Math.round(t4 - t3)} ms`);
+  assert.ok(t1 - t0 < 1000 && t3 - t2 < 1000);
+});
+
+// review-council #768 (coordinator 2027-01-01): a clean preview must never fail at apply
+test("preview: a nickname held by an ARCHIVED item is an error (the unique index covers archived rows)", () => {
+  const archived = [{ category: "Mechanical", item: item({ code: "OLDX", nickname: "Gear Z", name: "Old gear" }) }];
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["gear  z", 1] }], mapping: { 0: "nickname", 1: "stock" }, items: {}, archived });
+  assert.equal(p.rows[0].status, "error");
+  assert.match(p.rows[0].errors.map((e) => e.message).join(" "), /archived item/);
+});
+
+test("preview: two NEW rows that would get the same code are both errors", () => {
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Pin A", "C-1"] }, { rowNo: 3, cells: ["Pin B", "c-1"] }, { rowNo: 4, cells: ["Pin C", ""] }], mapping: { 0: "nickname", 1: "code" }, items: {} });
+  assert.deepEqual(p.rows.map((r) => r.status), ["error", "error", "new"]);
+});
+
+test("local undo of a created item: archived with stock back to 0 and a history row; trend follows stock", () => {
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["New D", 6] }], mapping: { 0: "nickname", 1: "stock" }, items: {} });
+  const { grouped, batch } = applyPlanLocal({}, p, { batchId: "b" });
+  const u = undoBatchLocal(grouped, batch);
+  assert.equal(u.ok, true);
+  const a = u.archivedRows[0].item;
+  assert.deepEqual([a.stock, a.history[0].event, a.history[0].change], [0, "Import undone (item archived)", -6]);
+  const items = { Mechanical: [item({ code: "T1", nickname: "T1", stock: 2, trend: [2, 2, 2, 2, 2] })] };
+  const q = buildImportPlan({ rows: [{ rowNo: 2, cells: ["T1", 9] }], mapping: { 0: "nickname", 1: "stock" }, items });
+  const ap = applyPlanLocal(items, q, { batchId: "c" });
+  assert.equal(flattenItems(ap.grouped)[0].trend.at(-1), 9);
+  assert.equal(flattenItems(undoBatchLocal(ap.grouped, ap.batch).grouped)[0].trend.at(-1), 2);
+});

@@ -17,6 +17,7 @@ const APP = readSrc("src/app/App.jsx");
 
 // Key: "handleName" (every page) or "page:handleName" (that page only) → reason.
 const ALLOW = {
+  handleListItemImports: "read only: lists the recent Item Master sheet imports (no write).",
   // ── FROZEN production flow (BOM out → Machine Tracker → Ready); owner lock ──
   handleUpdateBOM: "FROZEN bom/ module. BOMDrawer holds its own saving state; handleUpdateBOM's audit/save order needs the owner.",
   handleCreateBOM: "FROZEN bom/ module, synchronous (wrapping makes it return a Promise). Locked on screen instead: OutwardPage createBomLock (useInFlightLock).",
@@ -96,7 +97,8 @@ function pageProps() {
 
 // The handler's definition: its first line, plus the body when the first line opens a block.
 function definitionLine(name) {
-  const files = ["src/app/App.jsx", ...srcFiles("src/modules").filter((f) => f.endsWith("/handlers.js"))];
+  // 2027-01-01: also a module's named handler file (item-master/importHandlers.js), re-exported through its handlers.js.
+  const files = ["src/app/App.jsx", ...srcFiles("src/modules").filter((f) => f.endsWith("/handlers.js") || /\/\w+Handlers\.js$/.test(f))];
   for (const f of files) {
     const lines = readSrc(f).split("\n");
     const i = lines.findIndex((l) => new RegExp(`^\\s*const ${name}\\s*=`).test(l));

@@ -77,7 +77,7 @@ COMPONENT_MAP = [
     (r"^(src/modules/machine-tracker/(deptTake|takeFromRack)|src/utils/rackTake|tests/e2e/(mech-take-from-rack|rack-align))", ["mech-take-from-rack", "rack-align", "take-from-rack", "sonu-rack-direct", "machine-journey-ready", "go-live-workflows", "dept-phone", "mt-receiver-owns", "role-visibility"]),
     (r"^(src/modules/machine-tracker/(deptPhone|DeptPhone)|tests/e2e/dept-phone)", ["dept-phone", "mt-receiver-owns", "mt-card-guards", "mt-factory-line", "role-visibility", "dept-heads", "mt-open-stable", "mobile-sweep"]),
     (r"^(src/utils/ownerDept|tests/e2e/mt-receiver-owns)", MT + ["dashboard-line", "dashboard-v2", "owner-brief", "dept-heads", "role-visibility"]),
-    (r"^(InventoryPage|InwardPage|AddItemModal|ItemImportModal|EditItemModal|QuickStock\w*|Item\w*|ClearDemoDataModal)$", ["ui-polish-phone", "store-audit", "perf-budget", "no-delete", "inward-outward-stock", "stress-fixes", "item-media", "keyboard-rows-cards", "im-rows-load", "vendor-preference", "role-visibility"]),
+    (r"^(InventoryPage|InwardPage|AddItemModal|ItemImportModal|EditItemModal|QuickStock\w*|Item\w*|ClearDemoDataModal)$", ["ui-polish-phone", "store-audit", "perf-budget", "no-delete", "inward-outward-stock", "stress-fixes", "item-media", "keyboard-rows-cards", "im-rows-load", "vendor-preference", "role-visibility", "item-sheet-io"]),
     (r"^(BomPhoto\w*)$", ["bom-photo", "bom-create-dialog", "settings-bom-organised"]),
     (r"^(TimeRing\w*)$", MT + ["time-ring", "mobile-sweep"]),
     (r"^(ReceiveGoods\w*|\w*Receive(PO|Goods)\w*|receivePo\w*)$", ["po-receive-local", "po-full-cycle", "po-reverse-receive", "part-received-completes", "store-audit"]),
@@ -165,7 +165,7 @@ PATH_MAP = [
     (r"^src/(utils/bomJoinPair|stores/machineJoinStore)", ["mt-bom-join"]),   # 2026-12-21: paired BOMs + join any Active Build (migration 115)
     (r"^src/modules/bom/", ["mt-bom-join", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
     (r"^src/modules/outward/", ["bom-serial-sheet", "mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
-    (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load"]),
+    (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load", "item-sheet-io"]),
     (r"^src/modules/inward/", ["store-audit", "part-received-completes", "inward-outward-stock", "stress-fixes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
