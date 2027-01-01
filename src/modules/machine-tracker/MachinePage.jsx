@@ -59,7 +59,6 @@ import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
-import "./rackAlign.css";   // 2027-01-01 (owner 14:42): Production Rack View — M row and R row aligned across every column, for every login (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts, readyLoginSummary, machinesInReady } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count

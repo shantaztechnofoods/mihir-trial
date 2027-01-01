@@ -2,7 +2,7 @@
 // crate row and the bottom (R) crate row on one line across all columns (same top edge, same height, ±2 px),
 // empty crates the same size as filled ones, no sideways page scroll on a phone, and the crate face shows
 // "Assembled" once (status pill) — the "✓ Assembled" second pill only when parts are still owed.
-// Checked for Super Admin, Production Head and a Mechanical login at 1366 and 1920, plus 390 (phone). LOCAL TEST DATA ONLY.
+// Checked for Super Admin, Production Head, Assembly (Sonu) and a Mechanical login at 1366 and 1920, plus 390 (phone). LOCAL TEST DATA ONLY.
 // Run: E2E_BASE=http://localhost:5183/ node tests/e2e/rack-align.mjs   (dist built with VITE_USE_SUPABASE=false)
 import { launch, login, settle, makeOk } from "./lib/helpers.mjs";
 
@@ -13,6 +13,7 @@ const seed = () => {
   localStorage.setItem("erp_users", JSON.stringify([
     { id: "super_admin_001", username: "admin", password: pw("admin123"), fullName: "Super Admin", role: "super_admin", status: "active" },
     { id: "u_head", username: "head", password: pw("head123"), fullName: "Prakash (Head)", role: "Production Head", status: "active", departments: [] },
+    { id: "u_sonu", username: "sonu", password: pw("sonu123"), fullName: "Sonu (Assembly)", role: "dept_staff", status: "active", departments: ["Assembly"] },
     { id: "u_mech", username: "mech", password: pw("mech123"), fullName: "Ramesh (Mechanical)", role: "Production", status: "active", departments: ["Mechanical"] },
   ]));
   localStorage.removeItem("erp_roles");
@@ -70,14 +71,14 @@ const measure = (p) => p.evaluate(() => {
     overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth };
 });
 
-for (const [user, pass] of [["admin", "admin123"], ["head", "head123"], ["mech", "mech123"]]) {
+for (const [user, pass] of [["admin", "admin123"], ["head", "head123"], ["sonu", "sonu123"], ["mech", "mech123"]]) {
   for (const [W, H] of [[1366, 900], [1920, 1080], [390, 844]]) {
     const tag = `${user} ${W}: `;
     const { b, p, errs } = await launch(seed, { width: W, height: H });
     await login(p, user, pass); await gotoRack(p);
     const m = await measure(p);
     console.log(tag + JSON.stringify(m));
-    if (!m.sets) { ok(tag + "rack view found", user === "head" ? true : false, "no .rack-shelf"); await b.close(); continue; }
+    if (!m.sets) { ok(tag + "rack view found", false, "no .rack-shelf"); await b.close(); continue; }
     ok(tag + "12 rack columns shown", m.sets >= 6, String(m.sets));
     ok(tag + "every crate row: same top edge across columns (±2px)", m.topSpread <= 2, JSON.stringify(m.rows));
     ok(tag + "every crate row: same height across columns (±2px) — empty crates as tall as filled", m.hSpread <= 2, JSON.stringify(m.rows));
