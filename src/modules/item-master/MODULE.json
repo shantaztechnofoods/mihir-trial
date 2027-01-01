@@ -23,6 +23,7 @@
     "handleUpdateItemRow"
   ],
   "stores": [
+    "stores/itemImportStore.js",
     "stores/itemsStore.js",
     "stores/localDate.js"
   ],
@@ -57,10 +58,13 @@
       "utils/gst.js",
       "utils/idleStock.js",
       "utils/inFlight.js",
+      "utils/lazyImport.js",
       "utils/parseDate.js",
       "utils/priceHistory.js",
       "utils/safeUrl.js",
+      "utils/sameId.js",
       "utils/settle.js",
+      "utils/stockEntryUndo.js",
       "utils/storage.js",
       "utils/vendorPreference.js"
     ]

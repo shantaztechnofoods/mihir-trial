@@ -25,6 +25,9 @@ Item Master: the item list, quick stock change, item detail with history, add / 
 | `itemHistory.js` | 62 — pure merge of this-session and DB item history rows without duplicates (`mergeItemHistory`; fallback key = code + change on a nearby day; rows added after the fetch always kept) |
 | `itemVendor.js` | 17 — pure Vendor-column name (`itemVendorName`): current vendor-list name first, so a renamed vendor shows its new name |
 | `stockCorrection.js` | 24 — pure helpers for the Super Admin "Correct stock" form (`canCorrectStock`, `stockCorrectionPreview`); the write stays `handleInventoryCorrection` |
+| `itemSheetIO.js` (2027-01-01 owner 15:16–15:37) | pure rules of the Admin **Export sheet / Import sheet**: field catalog, nickname normalisation (`normNickname`, case / space-insensitive; `looseKey` for near-duplicate warnings), header auto-mapping (`suggestMapping`, `detectHeaderRowIndex`), export sheet + hidden `_erp_export` stock snapshot (stale-file guard), `buildImportPlan` (New / Update / Error / No change / Skipped, old → new diff, empty-cell rule, duplicates = every occurrence an error, Mark as same, inline edits), `toRpcRows`, local apply / undo with previous values |
+| `importHandlers.js` | `createItemImportHandlers(shell)` (re-exported by `handlers.js`): `handleApplyItemImport` (Supabase: `item_import_stage` + `item_import_commit`, one transaction; local: `applyPlanLocal`), `handleUndoItemImport` (24 hours, whole import), `handleListItemImports`. Admin only (Super Admin / Admin, never a store login) |
+| `ItemSheetIO.jsx` + `item-sheet-io.css` | lazy chunk: `ItemSheetExportDialog` (tick columns, with data or blank template, saved templates) and `ItemSheetImportWizard` (file → header row + mapping the admin must confirm → virtualized preview with inline fix / skip / Mark as same, problem rows download → apply → Undo) |
 
 `index.js` is the public surface — the app shell imports only from it: `InventoryPage`.
 `itemImport.js` (Excel parsing / item-code generation) moved here from `src/utils/` — only Item Master uses it.
@@ -48,17 +51,17 @@ Lower layers used: `src/stores/itemsStore.js` (items are also read by Purchase, 
 `src/shared/*` (see MODULE.json), `src/config/env.js`.
 
 ## Data
-Tables: `items`, `item_history`, `audit_log` (through `itemsStore`). Migrations: see MODULE.json `migrations`.
+Tables: `items` (incl. `nickname`, migration 122), `item_history`, `audit_log` (through `itemsStore`); `item_import_batches` / `item_import_batch_rows` (through `src/stores/itemImportStore.js`, migration 122). Migrations: see MODULE.json `migrations`.
 Edge Functions / serverless: _none_
 
 ## Permissions
 `inventory.add`, `inventory.adjust`, `inventory.delete`, `inventory.edit` (page id `inventory`).
 
 ## Audit event types
-`item_created`, `item_updated`, `item_archived`, `item_restored`, `inventory_add`, `inventory_edit`, `inventory_delete`, `stock_adjust`, `inventory_correction`
+`item_import_applied`, `item_import_undone`, `stock_import_correction` (2027-01-01, sheet import), `item_created`, `item_updated`, `item_archived`, `item_restored`, `inventory_add`, `inventory_edit`, `inventory_delete`, `stock_adjust`, `inventory_correction`
 
 ## Tests
-`tests/itemImport.test.mjs`, `tests/archive.test.mjs`, `tests/regression.test.mjs` (size floor for this folder).
+`tests/itemSheetIO.test.mjs` (+ fixtures `tests/fixtures/item-import/`), `tests/db/122_item_nickname_import_tests.sql`, `tests/e2e/item-sheet-io.mjs`, `tests/itemImport.test.mjs`, `tests/archive.test.mjs`, `tests/regression.test.mjs` (size floor for this folder).
 Browser suites: `store-audit`, `perf-budget`, `no-delete`.
 
 ## Replace this module in the Live ERP

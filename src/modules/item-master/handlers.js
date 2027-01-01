@@ -386,3 +386,7 @@ export function createItemMasterHandlers(shell) {
 
   return { handleCreateItemRow, handleUpdateItemRow, handleDeleteItemRow, handleRestoreItemRow, handleSetItemDefaultRate, handleBulkAddItems, handleInventoryCorrection };
 }
+
+// 2027-01-01 (owner 15:16–15:37): Admin sheet import / export — its writes live in ./importHandlers.js; re-exported here
+// so App.jsx imports this folder's writes from handlers.js only (moduleManifest rule).
+export { createItemImportHandlers } from "./importHandlers.js";

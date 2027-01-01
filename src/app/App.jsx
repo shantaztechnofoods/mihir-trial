@@ -79,6 +79,7 @@ import { createOutwardHandlers } from "../modules/outward/handlers.js";
 import { createPendingStockHandlers } from "../modules/pending-stock/handlers.js";
 import { createInwardHandlers } from "../modules/inward/handlers.js";
 import { createItemMasterHandlers } from "../modules/item-master/handlers.js";
+import { createItemImportHandlers } from "../modules/item-master/handlers.js";   // 2027-01-01 (owner 15:37): Admin sheet import / export (re-export of importHandlers.js)
 import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createBomTrialTemplateHandlers } from "../modules/bom/index.js";   // 2026-12-14 (owner 14:07): BOM trial report template + linked BOMs (migration 105)
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
@@ -1547,6 +1548,8 @@ export default function App() {
   const { handleAddInward, handleInwardComplete, handleUndoStockEntry, handleInwardSave } = createInwardHandlers(shell);
   const canUndoStockEntries = isAdminUser(currentUser) && canDo("inventory", "adjust");
   const { handleCreateItemRow, handleUpdateItemRow, handleDeleteItemRow, handleRestoreItemRow, handleSetItemDefaultRate, handleBulkAddItems, handleInventoryCorrection } = createItemMasterHandlers(shell);
+  // 2027-01-01 (owner 15:16–15:37): Nickname + Admin sheet import / export with preview, all-or-nothing apply and 24-hour undo.
+  const { handleApplyItemImport, handleUndoItemImport, handleListItemImports, itemSheetAllowed } = createItemImportHandlers(shell);
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
   const { handleSaveBomTrialTemplate, handleSetBomTrialLinks } = createBomTrialTemplateHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
@@ -1650,6 +1653,7 @@ export default function App() {
                               onDeleteBOM={guarded.deleteBOM}
                               archivedItems={archivedItems} onRestoreItem={guarded.restoreItemRow}
                               onBulkAddItems={handleBulkAddItems}
+                              itemSheetAdmin={itemSheetAllowed} onApplyItemImport={handleApplyItemImport} onUndoItemImport={handleUndoItemImport} onListItemImports={handleListItemImports}
                               canClearDemoData={isAdminUser(currentUser)}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
     inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={handleAddInward} onInwardSave={handleInwardSave} appInwardLog={inwardLog} canDo={canDo} userKey={currentUser?.id || ""}

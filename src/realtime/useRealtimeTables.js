@@ -68,6 +68,7 @@ export const REALTIME_STATIC_TABLES = Object.freeze({
   roles:               "login / users area — not in the publication (off-limits)",
   v_dept_roster:       "view over users — read once at mount",
   item_history:        "loaded on demand when an item's history is opened",
+  item_import_batches: "Admin Import sheet: recent imports read when the dialog opens (migration 122)",
   employee_signatures: "the signed-in user's own signature only",
 });
 
