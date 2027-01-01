@@ -1554,6 +1554,16 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
   `PasswordRules` in `UserMgmtParts.jsx`). The Add / Edit form forgets a typed password when it closes. `admin-create-user` now
   creates a **Disabled** login already banned from signing in (Enable lifts it). Tests `tests/passwordKit.test.mjs`,
   `tests/userAdminHandlers.test.mjs`.
+* **Multi-department worker** (feat/multi-dept-staff-0101, owner 2027-01-01 12:15 / 12:18 / 16:30 "इसको मैं 2 डिपार्टमेंट देख सकता है
+  वैसा कर सकता हूँ ... लॉजिक और प्रोसेस कोई चेंज नहीं होना चाहिए"): a Department Staff login may hold 2+ departments (By job
+  **Department worker** chips and **Edit user** chips; `departmentRuleError` in `auth/userRules.js` + the admin-* Edge Functions'
+  `userAdmin.js` now need at least one). Such a worker gets a **Department** switch at the top of the left menu (`WorkDeptSwitch` in `app/layout/WorkDeptSwitch.jsx`, lazy-loaded by
+  `Sidebar.jsx`, `data-work-dept-switch`; the menu drawer on phone) with one entry per department and a count of hand-overs waiting to accept
+  (`incomingCounts` in `app/layout/workDeptCounts.js`). App.jsx hands every page the same login with `departments = [picked one]` (`workDeptView`,
+  `workDeptMemory` in `app/workDepartment.js`, kept per tab in sessionStorage), so each department's screen is exactly what
+  a one-department worker sees — never merged. View only: the database (my_departments(), RLS) still scopes by all his
+  departments; no migration. Tests `tests/workDepartment.test.mjs`, `tests/db/118_multi_dept_staff_tests.sql`,
+  `tests/e2e/multi-dept-staff.mjs`.
 * **Add user by job** (feat/user-role-easy-0101, owner 2027-01-01 09:59 / 10:34 "यूज़र रोल में अच्छे से क्रिएट कर पाऊँ"; form fill
   + display only, no permission logic, no DB change): Add new user opens on the **By job** tab (`GUIDED_KIND`) with ONE question,
   **What is this person's job?** — big cards **Department worker** (Department Staff, one department), **Department head**

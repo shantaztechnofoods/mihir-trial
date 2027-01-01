@@ -9,7 +9,7 @@ export const GUIDED_KIND = "job";
 // One card per job. `role` is an existing role key; `depts` says whether the job asks
 // for one department ("one", the Department Staff rule), several ("many") or none.
 export const JOBS = Object.freeze([
-  { id: "worker",   label: "Department worker", help: "Works on the machines of one department.",          role: "dept_staff",       depts: "one" },
+  { id: "worker",   label: "Department worker", help: "Works on the machines of one department (or more).", role: "dept_staff",       depts: "many" },   // owner 2027-01-01 12:15: 2+ departments allowed
   { id: "head",     label: "Department head",   help: "Leads a department: accepts and sends machines on.", role: "Production",       depts: "many" },
   { id: "store",    label: "Store",             help: "Keeps items, stock in and stock out.",               role: "Store Manager",    depts: "none" },
   { id: "purchase", label: "Purchase",          help: "Makes purchase orders and receives goods.",          role: "Purchase Manager", depts: "none" },
@@ -54,7 +54,7 @@ function customJob(key, role, allPages) {
   return {
     id: CUSTOM_JOB_PREFIX + key, label: role.label || key, custom: true,
     help: role.description || (full ? "Every page and every action." : "Role made in Role Management."),
-    role: key, depts: key === "dept_staff" ? "one" : roleUsesDepartments(role) ? "many" : "none",
+    role: key, depts: roleUsesDepartments(role) || key === "dept_staff" ? "many" : "none",
     superAdminOnly: full, fullAccess: full,
   };
 }
@@ -97,7 +97,7 @@ export function formForJob(jobId, form = {}, roles, opts) {
   return { ...form, job: job.id, role: job.role, departments };
 }
 
-/** Toggle a department chip the way this job allows (worker: exactly one; head: any number). */
+/** Toggle a department chip the way this job allows ("one": exactly one; worker and head: any number). */
 export function toggleJobDepartment(jobId, departments, dept, roles, opts) {
   const job = jobById(jobId, roles, opts);
   const cur = Array.isArray(departments) ? departments : [];

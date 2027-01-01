@@ -5,7 +5,7 @@
 // staff sees "Take from rack" (no "Waiting for your head") → it opens the SAME Accept popup titled "Take from rack
 // M-10 (2) and accept into Mechanical" → Cancel changes nothing → Confirm Acceptance (signature) releases + accepts →
 // the machine works in Mechanical, rack unit empty. Plus: a login of BOTH Assembly + Mechanical gets the button on the
-// crate; with migration 119 missing (tab flag) the old note returns. LOCAL TEST DATA ONLY.
+// crate after picking Mechanical in the left menu (2027-01-01 owner 12:18, one department at a time); with migration 119 missing (tab flag) the old note returns. LOCAL TEST DATA ONLY.
 // Run: E2E_BASE=http://localhost:5183/ node tests/e2e/mech-take-from-rack.mjs   (dist built with VITE_USE_SUPABASE=false)
 import { launch, login, settle, ls, makeOk } from "./lib/helpers.mjs";
 
@@ -126,6 +126,11 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   if (W === 1366) {
     ({ b, p, errs } = await launch(withState(state), { width: W, height: H }));
     await login(p, "both", "both123"); await gotoMT(p);
+    // 2027-01-01 (owner 12:18 / 16:30, PR multi-dept-staff): a two-department worker never works on a merged screen —
+    // he opens on Assembly (first in line order; Assembly's screen has no Take, exactly as for Sonu) and picks
+    // Mechanical in the left menu's Department switch; Mechanical's normal screen then has Take from rack.
+    ok(tag + "two-department login opens on Assembly: no Take on the crate there", await p.locator('[data-work-dept-switch] [data-work-dept="Assembly"][aria-checked="true"]').count() === 1 && await p.locator('[data-rack-take="M-10-1#2"]').count() === 0);
+    await p.locator('[data-work-dept-switch] [data-work-dept="Mechanical"]').click(); await settle(p, 1500);
     const crate = p.locator('[data-rack-take="M-10-1#2"]');
     ok(tag + "crate: Take from rack on the assembled unit (no Send to Mechanical)", await crate.count() === 1 && await p.locator('[data-rack-send="M-10-1#2"]').count() === 0);
     if (await crate.count()) {
