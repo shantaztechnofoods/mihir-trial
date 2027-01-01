@@ -231,6 +231,11 @@
    "raw": 1671,
    "gz": 1402
   },
+  "chunk:list-checks": {
+   "kind": "vendor",
+   "raw": 1508,
+   "gz": 1340
+  },
   "chunk:loadXlsx": {
    "kind": "shared",
    "raw": 1131,
@@ -730,6 +735,11 @@
    "kind": "page",
    "raw": 71361,
    "gz": 19404
+  },
+  "src/modules/users-roles/GuidedJobFields.jsx": {
+   "kind": "page",
+   "raw": 9431,
+   "gz": 4486
   },
   "src/modules/users-roles/index.js": {
    "kind": "page",

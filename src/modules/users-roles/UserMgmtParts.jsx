@@ -147,7 +147,8 @@ export function PasswordFields({ label = "Password", confirmLabel = "Confirm pas
         </button>
       </div>
       {(value || required) && <StrengthBar pw={value} username={username} />}
-      {(value || required) && <PasswordRules value={value} confirm={confirm} needConfirm={false} />}
+      {/* 2027-01-01 (owner 09:59): the rules show only once typing starts, not "not yet" x2 on an empty box. */}
+      {!!value && <PasswordRules value={value} confirm={confirm} needConfirm={false} />}
       {showConfirm && (
         <div className="um-field um-field-tight">
           <label htmlFor={`${idBase}-2`} className="um-label">{confirmLabel}{required ? " *" : ""}</label>

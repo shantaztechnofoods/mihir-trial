@@ -136,7 +136,7 @@ PATH_MAP = [
     # 2026-12-17 self-healing: stale-build reload once + unsaved guard, page boundary retry → self-heal
     (r"^(src/utils/(selfHeal|lazyImport)|src/shared/components/PageErrorBoundary|src/shared/sentry|src/realtime/wakeUp|src/main\.jsx|tests/e2e/self-heal)", ["self-heal", "self-heal-dialog", "offline-page-load", "page-smoke"]),
     (r"voice|GlobalSearch", ["voice-note", "voice-transcribe", "voice-search"]),
-    (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create", "user-lifecycle"]),
+    (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create", "user-lifecycle", "user-create-guided"]),
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),
     (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + TIMER + ["bom-unselected", "assembly-start-checklist", "fill-rack-shortage"]),
     (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2", "inward-outward-stock", "item-media"]),
