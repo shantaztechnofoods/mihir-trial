@@ -362,7 +362,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   stock changed after the file was exported. Rules (`itemSheetIO.js` `buildImportPlan`): new nickname → new item (empty stock → 0, empty
   unit blank, code = the file's Code else the nickname — never invented); existing item: only mapped non-empty cells that differ change,
   an empty cell never changes anything, a Code never changes an existing item's code. Apply = `handleApplyItemImport`
-  (`importHandlers.js`): Supabase `item_import_stage` (2000-row chunks, retry-safe) + `item_import_commit` (ONE transaction,
+  (`importHandlers.js`, created in `InventoryPage`; work in lazy `importApply.js`): Supabase `item_import_stage` (2000-row chunks, retry-safe) + `item_import_commit` (ONE transaction,
   compare-and-set on stock, item_history + stock_movements "Opening stock" / "Stock correction (import)", audit `stock_import_correction`
   + `item_import_applied`); local mode `applyPlanLocal`. **Undo import** within 24 hours (`handleUndoItemImport`, `item_import_undo`):
   restores every previous value exactly, archives (never deletes) items the import created, refuses and changes nothing when an item

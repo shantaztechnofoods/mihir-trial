@@ -29,10 +29,9 @@ import { qtyProblem, qtyStepFor } from "../../shared/qtyRules.js";   // 2026-12-
 import { toast as appToast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 import { itemMasterTransferAllowed } from "./itemMasterAccess.js";
 import { importWithReload } from "../../utils/lazyImport.js";
+import { createItemImportHandlers } from "./importHandlers.js";
 // 2027-01-01 (owner 15:16–15:37): Admin "Export sheet" / "Import sheet" — own lazy chunk, loaded on first tap.
-const loadItemSheetIO = () => importWithReload(() => import("./ItemSheetIO.jsx"));
-const ItemSheetExportDialog = lazy(() => loadItemSheetIO().then((m) => ({ default: m.ItemSheetExportDialog })));
-const ItemSheetImportWizard = lazy(() => loadItemSheetIO().then((m) => ({ default: m.ItemSheetImportWizard })));
+const ItemSheetDialog = lazy(() => importWithReload(() => import("./ItemSheetIO.jsx")));
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -446,7 +445,7 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
   );
 });
 
-export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null, itemSheetAdmin = false, onApplyItemImport = null, onUndoItemImport = null, onListItemImports = null, canClearDemoData = false }) {
+export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null, currentUser = null, setArchivedItems = null, canClearDemoData = false }) {
   const [search,        setSearch]        = useState("");
   // Search input ref so we can auto-focus on page mount (Tally-style: land
   // the cursor in search so the operator types straight away). Same pattern
@@ -464,6 +463,9 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const importBusyRef = useRef(false);
   const [showClearDemo, setShowClearDemo] = useState(false);
   const [sheetDialog,   setSheetDialog]   = useState(null);   // "export" | "import" (Admin sheet import / export)
+  // 2027-01-01 (owner 15:16–15:37): Admin sheet import / export writes (own in-flight lock; DB 122 checks the role again).
+  const { handleApplyItemImport, handleUndoItemImport, handleListItemImports, itemSheetAllowed } =
+    createItemImportHandlers({ canDo, currentUser, items, logAudit: onLogAudit, setItems, setArchivedItems });
   const [toast,         setToast]         = useState(null);
   const [lastAddedCode, setLastAddedCode] = useState(null);
   const [selectedItem,  setSelectedItem]  = useState(null);
@@ -789,7 +791,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         }}><LeadIcon e="⬇️" />Export</Btn>}
         {/* 2027-01-01 (owner 15:16–15:37): Admin only (Super Admin / Admin, never a store login). The old Export /
             Import Items buttons above and below are unchanged. */}
-        {itemSheetAdmin && itemMasterTransferAllowed(canDo) && onApplyItemImport && (
+        {itemSheetAllowed && (
           <>
             <Btn variant="ghost" size="sm" onClick={() => setSheetDialog("export")}>Export sheet</Btn>
             <Btn variant="ghost" size="sm" onClick={() => setSheetDialog("import")}>Import sheet</Btn>
@@ -1064,13 +1066,11 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         />
         </SafeBoundary>
       )}
-      {sheetDialog && itemSheetAdmin && itemMasterTransferAllowed(canDo) && (
+      {sheetDialog && itemSheetAllowed && (
         <SafeBoundary name="item-sheet-io" overlay message="Something went wrong, close and try again" onClose={() => setSheetDialog(null)}>
           <Suspense fallback={null}>
-            {sheetDialog === "export"
-              ? <ItemSheetExportDialog items={items} tableItems={sorted} onClose={() => setSheetDialog(null)} onDone={(msg) => appToast.info(msg)} />
-              : <ItemSheetImportWizard items={items} archivedItems={archivedItems} onApply={onApplyItemImport} onUndo={onUndoItemImport}
-                                       onListImports={onListItemImports} onClose={() => setSheetDialog(null)} onDone={(msg) => appToast.info(msg)} />}
+            <ItemSheetDialog mode={sheetDialog} items={items} tableItems={sorted} archivedItems={archivedItems} onApply={handleApplyItemImport} onUndo={handleUndoItemImport}
+                             onListImports={handleListItemImports} onClose={() => setSheetDialog(null)} onDone={appToast.info} />
           </Suspense>
         </SafeBoundary>
       )}

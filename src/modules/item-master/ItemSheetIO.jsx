@@ -154,7 +154,8 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
   const [timing, setTiming] = useState({});
   const fileRef = useRef(null);
 
-  useEffect(() => { let live = true; if (onListImports) Promise.resolve(onListImports()).then((r) => { if (live) setRecent(r || []); }); return () => { live = false; }; }, [onListImports, result]);
+  const listRef = useRef(onListImports); listRef.current = onListImports;
+  useEffect(() => { let live = true; if (listRef.current) Promise.resolve(listRef.current()).then((r) => { if (live) setRecent(r || []); }); return () => { live = false; }; }, [result]);
 
   const sheet = useMemo(() => (aoa ? sheetFromAoa(aoa, headerIdx) : null), [aoa, headerIdx]);
   const plan = useMemo(() => {
@@ -436,4 +437,9 @@ function RowEditor({ row, cols, edits, onSave, onCancel }) {
       </div>
     </div>
   );
+}
+
+// One lazy entry for InventoryPage: mode "export" → Export sheet, otherwise Import sheet.
+export default function ItemSheetDialog({ mode, ...props }) {
+  return mode === "export" ? <ItemSheetExportDialog {...props} /> : <ItemSheetImportWizard {...props} />;
 }
