@@ -220,7 +220,7 @@ test("correct serial handler (local mode): saves to the source record, writes th
 
 test("correct serial: wiring — pencil only through onCorrect, which MachinePage passes for admins only (Super Admin + Admin, 2026-12-14)", () => {
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
-  assert.ok(mp.includes('onCorrect={isAdminUser ? onCorrectCriticalSerial : null}'));
+  assert.ok(mp.includes('onCorrect={(isAdminUser || canStorePartSerials) ? onCorrectCriticalSerial : null}'));
   assert.ok(mp.includes('const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";'));
   assert.ok(readSrc("src/app/App.jsx").includes("onCorrectCriticalSerial={handleCorrectCriticalSerial}"));
   const v = readSrc("src/modules/machine-tracker/RackCriticalSerials.jsx");
@@ -273,7 +273,7 @@ test("handler: a Mechanical-stage machine and a held machine are corrected the s
 
 test("wiring: a Serials button on every Machine Tracker board card (any stage), same admin-only pencil (Super Admin + Admin, 2026-12-14)", () => {
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
-  assert.ok(mp.includes('<MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />'));
+  assert.ok(mp.includes('<MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={(isAdminUser || canStorePartSerials) ? onCorrectCriticalSerial : null} onAdd={(isAdminUser || canStorePartSerials) ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />'));
   const v = readSrc("src/modules/machine-tracker/RackCriticalSerials.jsx");
   assert.match(v, /export function MachineSerialsButton\(/);
   assert.match(v, /createPortal\(/, "the sheet is portalled to <body> (a moving card never clips it)");
