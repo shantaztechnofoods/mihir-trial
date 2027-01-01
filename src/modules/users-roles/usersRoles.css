@@ -534,5 +534,6 @@ html:not([data-theme="dark"]) body .um-page .rm-grid span.text-pink-300 { color:
 .um-can-warn { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--um-badTx); }
 .um-can-warn svg { flex: none; margin-top: 1px; }
 .um-btn-pri.is-waiting { opacity: 0.55; }
+.um-jobs-wait { min-height: 212px; display: grid; place-items: center; font-size: 13px; color: var(--um-tx3); border-radius: 12px; background: var(--um-s2); }
 @media (max-width: 380px) { .um-jobs { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .um-field.is-bad .um-jobs { animation: none; } .um-job:active { transform: none; } }

@@ -6,7 +6,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_ROLES } from "../src/auth/authStore.js";
-import { JOBS, jobChoices, formForJob, toggleJobDepartment, jobFormError, loginAbilities, GUIDED_KIND } from "../src/modules/users-roles/jobPresets.js";
+import { JOBS, jobChoices, formForJob, toggleJobDepartment, jobFormError, GUIDED_KIND } from "../src/modules/users-roles/jobPresets.js";
+import { loginAbilities as rawAbilities } from "../src/modules/users-roles/loginAbilities.js";
+import { ROLE_PAGE_ROWS, pageSummary } from "../src/utils/roleEditor.js";
+import { actionLabel, orderedActions } from "../src/auth/permissionCatalog.js";
+const CATALOG = { ROLE_PAGE_ROWS, pageSummary, actionLabel, orderedActions };
+const loginAbilities = (k, r, d = []) => rawAbilities(k, r, d, CATALOG);
 import { departmentRuleError } from "../src/auth/userRules.js";
 
 const WORK = ["Assembly", "Mechanical", "Electrical", "Trial"];

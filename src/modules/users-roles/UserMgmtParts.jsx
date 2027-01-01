@@ -1,7 +1,7 @@
 // Presentational pieces for User Management (feat/user-mgmt-world-class, 2026-12-07).
 // No data, no permissions, no writes: the page passes values and callbacks in.
 import React, { useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, Check, Circle, Copy, Wand2, X, ShieldCheck, Wrench, HardHat, Package, ShoppingCart, Factory, ShieldAlert, ListChecks, UserCog } from "lucide-react";
+import { Eye, EyeOff, Check, Circle, Copy, Wand2, X, ShieldCheck } from "lucide-react";
 import { usernameChecklist, passwordStrength, copyText, passwordChecklist } from "../../auth/passwordKit.js";
 
 // Plain one-line help per built-in role. A custom role (made in Role
@@ -180,48 +180,5 @@ export function StatusChip({ active }) {
     <span className={`um-status ${active ? "is-on" : "is-off"}`}>
       <span className="um-dot" aria-hidden="true" />{active ? "Active" : "Disabled"}
     </span>
-  );
-}
-
-// ── Guided Add user (owner 2027-01-01 09:59): "What is this person's job?" ──────
-// Big cards; the page fills role + departments from the existing role (jobPresets.js).
-const JOB_ICONS = { worker: Wrench, head: HardHat, store: Package, purchase: ShoppingCart, prodhead: Factory, admin: ShieldAlert };
-export function JobPicker({ jobs, value, onPick, invalid = false }) {
-  return (
-    <div className={`um-field${invalid ? " is-bad" : ""}`} data-job-picker>
-      <span className="um-label" id="um-job-label">What is this person's job? *</span>
-      <div className="um-jobs" role="radiogroup" aria-labelledby="um-job-label" aria-invalid={invalid || undefined}>
-        {jobs.map((j) => {
-          const Icon = JOB_ICONS[j.id] || (j.fullAccess ? ShieldAlert : UserCog);
-          const on = value === j.id;
-          return (
-            <button key={j.id} type="button" role="radio" aria-checked={on} data-job={j.id} data-job-role={j.role}
-              className={`um-job${j.fullAccess ? " is-danger" : ""}`} onClick={() => onPick(j.id)}>
-              <Icon size={20} aria-hidden="true" />
-              <span className="um-job-text"><b>{j.label}</b><span>{j.help}</span></span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ── "This login will be able to:" — read-only, from the role's saved switches.
-export function AbilitiesSummary({ abilities, roleLabel, fullAccess = false }) {
-  if (!abilities || (!abilities.lines.length && !fullAccess)) return null;
-  return (
-    <section className={`um-can${fullAccess ? " is-danger" : ""}`} data-login-can aria-label="This login will be able to">
-      {fullAccess && (
-        <p className="um-can-warn" role="note" data-full-access><ShieldAlert size={16} aria-hidden="true" /> <b>Full access.</b> This person can open every page and change anything. Give it to very few people.</p>
-      )}
-      <div className="um-can-head">
-        <ListChecks size={16} aria-hidden="true" />
-        <b>This login will be able to:</b>
-        {roleLabel && <span className="um-can-role">{roleLabel} · {abilities.pagesText}</span>}
-      </div>
-      <p className="um-can-list">{abilities.lines.join(" · ")}</p>
-      <p className="um-help">Change what a role can do in Role Management.</p>
-    </section>
   );
 }

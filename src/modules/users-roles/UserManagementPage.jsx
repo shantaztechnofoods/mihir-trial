@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
@@ -13,8 +13,20 @@ import { sanitizeUserAudit, userCreatedAudit, userDeletedAudit, userStatusAudit,
 import { isSupabaseEnabled } from "../../config/env.js";
 import { adminCreateUser, adminDeactivateUser, adminDeleteUser, adminResetPassword } from "../../stores/adminApi.js";
 import { generatePassword, loginShareText, lastLoginText, filterUsers } from "../../auth/passwordKit.js";
-import { UmDialog, UsernameRules, PasswordFields, CopyButton, LoginDetails, StatusChip, roleHelp, DEPT_HELP, JobPicker, AbilitiesSummary } from "./UserMgmtParts.jsx";
-import { GUIDED_KIND, jobChoices, jobById, formForJob, toggleJobDepartment, jobFormError, loginAbilities } from "./jobPresets.js";
+import { UmDialog, UsernameRules, PasswordFields, CopyButton, LoginDetails, StatusChip, roleHelp, DEPT_HELP } from "./UserMgmtParts.jsx";
+import { importWithReload } from "../../utils/lazyImport.js";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
+import { ROLE_PAGE_ROWS, pageSummary } from "../../utils/roleEditor.js";
+import { actionLabel, orderedActions } from "../../auth/permissionCatalog.js";
+
+// Guided Add user cards + summary load on demand (page chunk size budget); warmed up when
+// the page opens so the cards are there by the time Add User is pressed (no layout jump).
+// The job logic (jobPresets.js) rides in the same on-demand chunk; the page reads it from
+// `guided` (the loaded module's `api`). Until it is loaded no job can be picked, so Create waits.
+const GUIDED_KIND = "job";   // = jobPresets.GUIDED_KIND (tests/userJobPresets.test.mjs)
+const loadGuided = () => importWithReload(() => import("./GuidedJobFields.jsx"));
+const GuidedJobFields = lazy(loadGuided);
+const GUIDED_CATALOG = Object.freeze({ ROLE_PAGE_ROWS, pageSummary, actionLabel, orderedActions });
 import { Search, UserPlus, KeyRound, Pencil, Ban, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Users } from "lucide-react";
 import { failMessage } from "../../utils/failMessage.js";
 
@@ -85,6 +97,20 @@ export default function UserManagementPage({ canDo }) {
   const latestRef = useRef(null);
   if (!latestRef.current) latestRef.current = makeLatest();
   const toastTimer = useRef(null);
+  const [guided, setGuided] = useState(null);   // jobPresets api, once the guided chunk is loaded
+  useEffect(() => {
+    let live = true;
+    const warm = () => { loadGuided().then((m) => { if (live && m?.api) setGuided(m.api); }).catch(() => {}); };
+    const id = typeof window !== "undefined" && window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 1500 }) : setTimeout(warm, 300);
+    return () => { live = false; try { if (window.cancelIdleCallback) window.cancelIdleCallback(id); clearTimeout(id); } catch { /* ignore */ } };
+  }, []);
+  // Add User pressed before the warm-up finished (or it failed offline): load it now.
+  useEffect(() => {
+    if (!showModal || guided) return undefined;
+    let live = true;
+    loadGuided().then((m) => { if (live && m?.api) setGuided(m.api); }).catch(() => {});
+    return () => { live = false; };
+  }, [showModal, guided]);
 
   // Esc closes the top popup (same as its ✕ / Cancel), never while it is saving.
   useEffect(() => {
@@ -173,7 +199,7 @@ export default function UserManagementPage({ canDo }) {
     if (dup) e.username = `Username "${u}" is already taken. Choose another username.`;
     if (!editUser && form.kind === "department" && (form.departments || []).length !== 1) e.department = "Pick a department";
     if (!editUser && form.kind === GUIDED_KIND) {
-      const jErr = jobFormError(form, roles);
+      const jErr = guided ? guided.jobFormError(form, roles) : { field: "job", text: "Pick what this person does" };
       if (jErr) e[jErr.field] = jErr.text;
     }
     if (editUser || form.kind === "other" || (form.kind === GUIDED_KIND && !e.job)) {
@@ -531,17 +557,16 @@ export default function UserManagementPage({ canDo }) {
   const canEditLogins = canManage && (isSuperAdmin || !!canDo?.("users", "edit"));
 
   // Guided Add user (owner 2027-01-01 09:59 / 10:34). Display + form fill only.
-  const guidedJobs = jobChoices(roles, { isSuperAdmin });
+  const guidedJobs = guided ? guided.jobChoices(roles, { isSuperAdmin }) : [];
   const guidedOn = !editUser && form.kind === GUIDED_KIND;
-  const guidedJob = guidedOn ? jobById(form.job, roles) : null;
-  const guidedAbilities = guidedJob ? loginAbilities(guidedJob.role, roles, form.departments) : null;
+  const guidedJob = guidedOn && guided ? guided.jobById(form.job, roles) : null;
   const guidedWaiting = guidedOn && !guidedJob;
   // Picking a job fills role + departments; an empty password gets a strong one
   // (shown, with Copy), so a floor login is: job · department · username · Create.
   const pickJob = (id) => {
     const g = generatePassword();
     setForm((f) => {
-      const next = formForJob(id, f, roles);
+      const next = guided.formForJob(id, f, roles);
       return next.password || next.confirm ? next : { ...next, password: g, confirm: g };
     });
     setShowPw(true);
@@ -722,33 +747,14 @@ export default function UserManagementPage({ canDo }) {
               )}
               {!editUser && form.kind === GUIDED_KIND && (
                 <>
-                  <JobPicker jobs={guidedJobs} value={form.job} onPick={pickJob} invalid={!!errors.job} />
-                  {errors.job && <div role="alert" className="um-err">{errors.job}</div>}
-                  {guidedJob && guidedJob.depts !== "none" && (
-                    <div className="um-field" data-job-depts>
-                      <span className="um-label" id="um-jdept-label">{guidedJob.depts === "one" ? "Which department? *" : "Which departments? *"}</span>
-                      <div className="um-chips" role={guidedJob.depts === "one" ? "radiogroup" : "group"} aria-labelledby="um-jdept-label">
-                        {WORK_DEPARTMENTS.map((d) => {
-                          const on = (form.departments || []).includes(d);
-                          return (
-                            <button key={d} type="button" className="um-chip" data-job-dept={d}
-                              {...(guidedJob.depts === "one" ? { role: "radio", "aria-checked": on } : { "aria-pressed": on })}
-                              onClick={() => { setForm((f) => ({ ...f, departments: toggleJobDepartment(f.job, f.departments, d, roles) })); setErrors((x) => ({ ...x, department: undefined })); }}>
-                              {d}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <p className="um-help">{guidedJob.depts === "one"
-                        ? ((form.departments || [])[0] ? `${DEPT_HELP[form.departments[0]] || ""} This login opens on ${form.departments[0]} work only.`.trim() : "Choose the one department this person works in.")
-                        : ((form.departments || []).length ? `This login opens on ${form.departments.join(" and ")} work.` : "Choose the department(s) this person leads.")}</p>
-                      {errors.department && <div role="alert" className="um-err">{errors.department}</div>}
-                    </div>
-                  )}
-                  {guidedJob && (
-                    <AbilitiesSummary abilities={guidedAbilities} fullAccess={!!guidedJob.fullAccess}
-                      roleLabel={getRoleLabel({ role: guidedJob.role }, roles)} />
-                  )}
+                  <SafeBoundary name="user-guided">
+                    <Suspense fallback={<div className="um-jobs-wait" aria-busy="true">Loading jobs…</div>}>
+                      <GuidedJobFields jobs={guidedJobs} job={guidedJob} form={form} errors={errors} roles={roles}
+                        roleLabel={guidedJob ? getRoleLabel({ role: guidedJob.role }, roles) : ""}
+                        workDepartments={WORK_DEPARTMENTS} deptHelp={DEPT_HELP} onPick={pickJob} catalog={GUIDED_CATALOG}
+                        onToggleDept={(d) => { setForm((f) => ({ ...f, departments: guided.toggleJobDepartment(f.job, f.departments, d, roles) })); setErrors((x) => ({ ...x, department: undefined })); }} />
+                    </Suspense>
+                  </SafeBoundary>
                 </>
               )}
               <div className="um-field">

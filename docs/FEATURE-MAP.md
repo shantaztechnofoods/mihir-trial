@@ -1501,8 +1501,12 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
   **What is this person's job?** — big cards **Department worker** (Department Staff, one department), **Department head**
   (Production, one or more departments), **Store** (Store Manager), **Purchase** (Purchase Manager), **Production Head**, and
   **Admin** (Super Admin only, red **Full access** warning) (`JobPicker`, `jobChoices` / `formForJob` / `toggleJobDepartment` in
-  `modules/users-roles/jobPresets.js`; a card shows only if its role exists). Department jobs then show the department chips.
-  A read-only **This login will be able to:** box (`AbilitiesSummary`, `loginAbilities`) reads the role's SAVED pages + actions
+  `modules/users-roles/jobPresets.js`; a card shows only if its role exists). **Every other saved role** — custom roles made in
+  Role Management included — is a card too, with its own name and description (owner 11:01 "sabkeme jo bhi role k banana chahu id
+  vo id me aasani se bana sakta hu"); a role that can Accept / Finish & Transfer asks for one or more departments, a custom
+  full-access role is Super Admin only. The cards + summary load on demand (`GuidedJobFields.jsx`, React.lazy, warmed up when
+  User Management opens) so the page chunk stays inside its size budget. Department jobs then show the department chips.
+  A read-only **This login will be able to:** box (`AbilitiesSummary`, `loginAbilities` in `loginAbilities.js`) reads the role's SAVED pages + actions
   (e.g. "See Mechanical machines · Accept · Report issue · Finish & Transfer · Hold", "Sees 1 of 17 pages"), so a Role
   Management change shows here too. Picking a job fills a strong password (shown, Copy) when the box is empty, so a Mechanical
   worker = Add User · Department worker · Mechanical · type username · Create (4 taps). **Create User** stays grey
