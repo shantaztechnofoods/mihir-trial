@@ -8,7 +8,9 @@ const { b, p, errs } = await launch(seed);
 const gotoMT = async () => { await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await p.waitForTimeout(900); };
 await login(p, "mech", "mech123"); await gotoMT();
 ok("staff sees the rack machine for Mechanical", await p.locator("[data-staff-section='On the rack for you']").count() === 1);
-ok("without the release permission: no Take button, a plain wait note", await p.locator("[data-staff-take]").count() === 0 && await p.locator("text=Waiting for your head to take it").count() === 1);
+// 2027-01-01 (owner 09:43, migration 119): without the release permission the department still takes it itself —
+// "Take from rack" opens the Accept popup first (tests/e2e/mech-take-from-rack.mjs); no "Waiting for your head" note.
+ok("without the release permission: the department's own Take from rack (Accept popup first), no wait note", await p.locator("[data-dept-take]").count() === 1 && await p.locator("text=Waiting for your head to take it").count() === 0);
 // Give this login (the Mechanical head) the release permission, as an admin would in User Management.
 await p.evaluate(() => { const u = JSON.parse(localStorage.getItem("erp_users")); const me = u.find((x) => x.username === "mech"); me.overrides = { ...(me.overrides || {}), actions: { ...((me.overrides || {}).actions || {}), machines: { release: true } } }; localStorage.setItem("erp_users", JSON.stringify(u)); });
 await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(800);

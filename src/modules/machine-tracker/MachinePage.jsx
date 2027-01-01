@@ -102,6 +102,7 @@ import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
 import { RackStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
+import { useDeptTake, takeAcceptTitle, DeptTakeButton, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -208,7 +209,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // to an earlier department). Optional: the button hides when absent.
   onRaisePendingItem,
   // Migration 036 — a production head releases a machine off the rack.
-  onReleaseHandover,
+  onReleaseHandover, onTakeFromRack,   // 2027-01-01 (owner 09:43 / 09:51, migration 119): the receiving department takes from the rack (deptTake.jsx)
   // 2026-10-31 — rack slots (brief §14): pin a rack machine to one slot, or
   // reserve an empty slot for the next BOM set issued for that model.
   onAssignRackSlot, onReserveRackSlot, onFillRack,
@@ -758,7 +759,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         focusMachineCard(machine.id);   // a11y: keyboard focus returns to the machine card, not <body>
         appreciate(res, { kind: backToRack ? "rack" : "transfer", user: currentUser, toDepartment, onTime: expectedDurationMinutes > 0 && !isOverrun });   // appreciation moment: only after a successful save (visual only)
         sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · Ready` : `${machine.bomKey} sent to ${toDepartment}`,
-          { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — an admin sends it to ${toDepartment} from the Rack View`
+          { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — ${toDepartment} takes it from the rack`
             : `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}${overrunMinutes > 0 ? `Awaiting accept · Overrun ${formatDuration(overrunMinutes)}` : "Awaiting accept"}` });
       });
     } catch (e) {
@@ -857,6 +858,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     { const pp = acceptMayRaisePending(acceptModal.handover.toDepartment) && pendingItemsProblem(acceptModal.pendingItemsToRaise); if (pp) { setAcceptModal((prev) => prev ? { ...prev, error: pp, errorField: pp } : prev); flagField("[data-accept-pending]"); return; } }
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
+    if (handover.takeFromRack && deptTake.parked(handover)) return deptTake.releaseThenAccept(handover, setAcceptModal);   // owner 09:51: release on confirm
     setAcceptModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
     await painted;   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
     const pendingItemsToRaise = acceptMayRaisePending(handover.toDepartment) ? cleanPendingJobs(acceptModal.pendingItemsToRaise) : [];   // 2026-12-09 14:08 (owner): none at Accept into Ready
@@ -973,6 +975,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const [myDashOpen, setMyDashOpen] = useState(false);
   const canReleaseFromRack = canDo("machines", "release") || isAdminUser;
   const [rackTakeBusy, setRackTakeBusy] = useState(null);
+  const deptTake = useDeptTake({ onTakeFromRack, onAcceptHandover, canDo, canAcceptHandover, myDepartments, isAdminUser, handovers, showToast, acceptModal, submit: submitAcceptHandover });   // 2027-01-01 (owner 09:43 / 09:51)
   // 2026-12-21 (owner 18:21, sweep item 6): phone only — each Active Build card is compact (identity, status,
   // hold / late, remarks and EVERY button stay); the stepper's circles / labels open with the
   // card's own "Details" toggle. Laptop cards are unchanged (toggle not rendered, CSS ≤ 767 px).
@@ -2193,7 +2196,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             { key: "work",   label: "Work",   n: myWorking.length,  sec: "In your department" },
             { key: "send",   label: "Send",   n: sentOn.length,     sec: "Sent on" },
           ];
-          const canActOn = { rack: canTakeFromRack && canAccept, accept: canAccept, work: true };
+          const canActOn = { rack: (canTakeFromRack && canAccept) || rackForMe.some(deptTake.mayTake), accept: canAccept, work: true };   // 2027-01-01 (owner 09:43): the department takes from the rack itself
           const nowStep = (route.find((r) => r.key !== "send" && r.n > 0 && canActOn[r.key]) || route.find((r) => r.n > 0) || route[3]).key;
           const goStep = (sec) => { try { document.querySelector(`[data-staff-section='${sec}']`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } };
           // No department: say so and show nothing else. A Store Manager still
@@ -2349,6 +2352,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     }}>
                               <LeadLabel text={rackTakeBusy === h.id ? "⏳ Please wait…" : "📥 Take from Rack"} />
                             </button>
+                          ) : deptTake.mayTake(h) ? (<DeptTakeButton h={h} cls={btn} disabled={!!acceptModal} onOpen={(x) => openAcceptModal({ ...x, takeFromRack: true })} />
                           ) : (
                             <div className="wu-note wu-note-rack">Waiting for your head to take it — your head or admin sends it from the rack</div>
                           )}
@@ -3189,6 +3193,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                         → Send to {faceHo.toDepartment}
                                       </button>
                                     )}
+                                    {!faceCanSend && faceHo && deptTake.mayTake(faceHo) && <CrateTakeButton slotId={sl.id} h={faceHo} machine={m} held={holdBlockMsg(m)} disabled={!!acceptModal} onOpen={(x) => openAcceptModal({ ...x, takeFromRack: true })} />}
                                   </>
                                 )}
                               </>
@@ -5457,7 +5462,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                  style={{ background: "var(--surface-elevated)", border: "1px solid rgba(14,23,38,0.10)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)", maxHeight: "90vh" }}>
               <ModalX onClose={() => setAcceptModal(null)} disabled={!!busy} />
               <div className="px-6 py-5 border-b border-slate-200 flex-shrink-0 bg-white" data-sheet-head>
-                <div id="mt-accept-title" className="text-sm font-black text-slate-900">Accept into {handover.toDepartment}</div>
+                <div id="mt-accept-title" className="text-sm font-black text-slate-900">{handover.takeFromRack ? takeAcceptTitle(handover, (machineLog || []).find((x) => sameId(x.id, handover.machineId))) : <>Accept into {handover.toDepartment}</>}</div>
                 {(() => {
                   // World UI: how far along the required steps are (display only).
                   const steps = [...(acceptLateNow(handover) ? [!!String(acceptModal.holdReason || "").trim()] : []),   // 2026-12-11 (owner-approved item 10): a late accept counts its reason as a step

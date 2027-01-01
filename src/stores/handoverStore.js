@@ -375,3 +375,33 @@ export async function createDirectIssueHandover(machine, { sentBy = null, accept
   if (error || !data) { console.warn("[handovers:directIssue] not sent", error); return { success: false, error: (error && error.message) || "not sent" }; }
   return { success: true, handover: fromRow(data) };
 }
+
+// 2027-01-01 (owner 09:43, migration 119) — the receiving department (normally Mechanical: staff and head) takes its
+// machine off the rack itself. Supabase: the SECURITY DEFINER function mt_take_from_rack (checks the caller is in the
+// hand-over's to_department with machines.accept, or may release; pending, rack release needed, not released, machine
+// not ON HOLD; stamps released_at / released_by and empties the rack unit in one transaction). Local mode: the same
+// stamp as releaseHandover. When the function is missing (migration 119 not applied) it returns missing: true and
+// the screen falls back to the old "Waiting for your head to take it" note — no retry loop.
+export function isMissingFunctionError(err) {
+  if (!err) return false;
+  if (err.code === "PGRST202" || err.code === "42883") return true;
+  return /could not find the function|function .* does not exist/i.test(err.message || err.details || err.hint || "");
+}
+export async function takeFromRack(id, { releasedBy } = {}) {
+  if (!isSupabaseEnabled()) {
+    const res = await releaseHandover(id, { releasedBy });
+    return { ...res, slotCleared: false };
+  }
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.rpc("mt_take_from_rack", { p_handover_id: Number(id) });
+  if (error) {
+    if (isMissingFunctionError(error)) {
+      console.warn("[handovers:takeFromRack] migration 119 not applied — falling back to the head's Send off rack", error);
+      return { success: false, missing: true, error: "Taking from the rack needs a database update. Your head or admin sends it from the rack." };
+    }
+    console.error("[handovers:takeFromRack] failed", error);
+    return { success: false, error: error.message };
+  }
+  if (!data) return { success: false, error: "Already taken, or no longer waiting." };
+  return { success: true, handover: fromRow(data), slotCleared: true };
+}

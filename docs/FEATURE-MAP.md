@@ -1065,6 +1065,16 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   A machine left pointing at a **cancelled** hand-over (the pull-back's machine update failed) is unlinked automatically by
   `repairCancelledHandoverLink` (run from App.jsx's stuck-repair effect next to the stuck-accept repair; audit `handover_cancel_unlinked`, 2026-12-07, finding 3).
 * **Release from rack** (`handleReleaseHandover` `handlers.js:1330`).
+* **Take from rack — receiving department** (owner 2027-01-01 09:43 + 09:51, migration 119): any login of the hand-over's
+  `toDepartment` (normally Mechanical — staff and heads, `users.departments` + Accept machine) sees a big **Take from rack** button on
+  its "On the rack for you" card (`data-dept-take`, `DeptTakeButton`) and, when it also sees the Rack View, on the assembled crate
+  (`data-rack-take`, `CrateTakeButton`) — `src/modules/machine-tracker/deptTake.jsx`. It opens the SAME Accept popup titled
+  "Take from rack <slot> and accept into <dept>" (`takeAcceptTitle`); nothing is written until Confirm Acceptance: then
+  `handleTakeFromRack` (`src/modules/machine-tracker/takeFromRack.js`, audit `handover_released` + `rack_slot_released`, via
+  `mt_take_from_rack`, store `takeFromRack`) releases it and the normal `handleAcceptHandover` accepts it. Cancel = nothing changes.
+  Gate: `mayTakeFromRack` (`src/utils/rackTake.js`, mirrors the DB function). Without migration 119 the button hides for the tab
+  (`mt_take_rpc_off`) and the old "Waiting for your head to take it" note returns. Production Head / Admin **Send off rack** unchanged.
+  Tests: `tests/mechTakeFromRack.test.mjs`, `tests/db/119_mt_take_from_rack_tests.sql`, e2e `mech-take-from-rack` (390 + 1366).
 * **Change stage (admin correction)** `MachinePage.jsx:3569` (`handleStageUpdate` `MachinePage.jsx:1653` → `handleUpdateMachineStage` `handlers.js:42`).
 * **Delete machine** (Super Admin only) `MachinePage.jsx:3664`, `:4439` → `handleDeleteMachine` `handlers.js:1304` (migration 060).
 * **Certificate** buttons on Trial machines `MachinePage.jsx:2201`, `MachinePage.jsx:3780`, `MachinePage.jsx:3788` (§11).
@@ -1925,6 +1935,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleRegisterSignature` | `src/app/App.jsx:1197` |
 | `handleReject` | `src/modules/order-pipeline/ApprovalsPage.jsx:16` |
 | `handleReleaseHandover` | `src/modules/machine-tracker/handlers.js:1330` |
+| `handleTakeFromRack` | `src/modules/machine-tracker/takeFromRack.js:17` |
 | `handleRemoveRackMachine` | `src/modules/bom/handlers.js:16` |
 | `handleRenameBOM` | `src/modules/bom/handlers.js:203` |
 | `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:216` |

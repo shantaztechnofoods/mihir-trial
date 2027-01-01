@@ -1,8 +1,8 @@
 // 2026-12-31 (owner 14:16 / 16:53 / 16:56 IST) — Sonu (Assembly) on a phone (360 / 390) and a laptop (1366):
 //   1. rack machines for Assembly are cards on the FIRST screen with "Start assembly" (1 tap after login, the
 //      crate's Assemble handler); 2. the card then reads "Done — put back on rack <slot>"; the confirm popup keeps the
-//      slot; 3. after the return the Sent on row reads "On rack <slot> — waiting for Mechanical", Mechanical's note says
-//      the head / admin sends it; 4. badges "Rack <slot>" / "Direct — no rack"; the store popup in plain words;
+//      slot; 3. after the return the Sent on row reads "On rack <slot> — waiting for Mechanical", Mechanical has its own
+//      Take from rack (2027-01-01); 4. badges "Rack <slot>" / "Direct — no rack"; the store popup in plain words;
 //   5. a Direct Production issue arrives in Assembly's "To accept" (BOM Issued → Assembly hand-over), not workable
 //      until accepted; the rack flow is unchanged.
 // Run: E2E_BASE=http://localhost:5183/ node tests/e2e/sonu-rack-direct.mjs   (dist built with VITE_USE_SUPABASE=false)
@@ -90,10 +90,10 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
   ok(tag + "no page errors (Sonu)", errs.length === 0, errs.join(" | "));
   let state = await snap(p); await b.close();
 
-  // ── Mechanical staff: the note says the head / admin sends it ──
+  // ── Mechanical staff: takes it from the rack itself (owner 2027-01-01 09:43; tests/e2e/mech-take-from-rack.mjs) ──
   ({ b, p, errs } = await launch(withState(state), { width: W, height: H }));
   await login(p, "mstaff", "mstaff123"); await gotoMT(p);
-  ok(tag + "Mechanical sees it on the rack: your head or admin sends it", /your head or admin sends it from the rack/.test(await p.locator("[data-staff-section='On the rack for you']").innerText().catch(() => "")));
+  ok(tag + "Mechanical sees it on the rack with its own Take from rack", /Take from rack/.test(await p.locator("[data-staff-section='On the rack for you']").innerText().catch(() => "")) && await p.locator("[data-dept-take]").count() === 1);
   ok(tag + "Mechanical has no Accept for the rack machine yet", await p.locator("[data-staff-accept]").count() === 0);
   await b.close();
 

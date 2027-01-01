@@ -1558,7 +1558,7 @@ export default function App() {
   const { handleSetBomJoinPair } = createBomJoinPairHandlers(shell);
   const { handleDispatchMachine, handleUndoDispatch } = createDispatchHandlers(shell);
   const dispatchApi = { onDispatch: handleDispatchMachine, onUndo: handleUndoDispatch, currentUser, canDo, settings };
-  const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
+  const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleTakeFromRack, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
   const { handleCorrectCriticalSerial, handleAddCriticalSerial, handleChangeMachineSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST) Super Admin; 2026-12-14 11:49 IST Admin too + add a missing serial + main machine serial; DB: 084 / 103
   repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
   Object.assign(shellRegistry, { "inventory.removeRackMachine": handleRemoveRackMachine, "inventory.addOutward": handleAddOutward });
@@ -1576,6 +1576,7 @@ export default function App() {
   const guarded = {
     acceptHandover:    G.guard((a) => `accept:${a?.handoverId}`, handleAcceptHandover),
     pullBackHandover:  G.guard((a) => `pullback:${a?.handoverId}`, handlePullBackHandover),
+    takeFromRack:      G.guard((id) => `take:${id}`, handleTakeFromRack),   // 2027-01-01 (owner 09:43, migration 119)
     setMachineHold:    G.guard((a) => `hold:${a?.machineId}`, handleSetMachineHold),
     deleteMachine:     G.guard((a) => `delete-machine:${a?.machineId}`, handleDeleteMachine),
     removeRackMachine: G.guard((id) => `rack-remove:${id}`, handleRemoveRackMachine),
@@ -1707,6 +1708,8 @@ export default function App() {
                               onRaisePendingItem={guarded.raisePending}
                               /* Migration 036 — release a machine off the rack */
                               onReleaseHandover={handleReleaseHandover}
+                              /* 2027-01-01 (owner 09:43, migration 119) — the receiving department takes its machine off the rack */
+                              onTakeFromRack={guarded.takeFromRack}
                               onAssignRackSlot={handleAssignRackSlot}
                               onReserveRackSlot={handleReserveRackSlot}
                               onFillRack={handleFillRack}
