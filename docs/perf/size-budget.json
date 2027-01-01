@@ -221,6 +221,11 @@
    "raw": 1105,
    "gz": 1112
   },
+  "chunk:itemSheetIO": {
+   "kind": "shared",
+   "raw": 21186,
+   "gz": 8425
+  },
   "chunk:jobWork": {
    "kind": "shared",
    "raw": 2070,
@@ -505,6 +510,21 @@
    "kind": "page-css",
    "raw": 1177,
    "gz": 1158
+  },
+  "src/modules/item-master/ItemSheetIO.jsx": {
+   "kind": "page",
+   "raw": 22035,
+   "gz": 7657
+  },
+  "src/modules/item-master/ItemSheetIO.jsx.css": {
+   "kind": "page-css",
+   "raw": 10008,
+   "gz": 3131
+  },
+  "src/modules/item-master/importApply.js": {
+   "kind": "page",
+   "raw": 3828,
+   "gz": 2324
   },
   "src/modules/item-master/index.js": {
    "kind": "page",

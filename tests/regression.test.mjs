@@ -392,6 +392,8 @@ const AUDIT_EVENT_TYPES = [
   "machine_dispatched", "machine_dispatch_undone",
   // 2026-12-24 (owner ~15:40) — pull-back / Undo closes the jobs the cancelled hand-over created (machine-tracker/handlers.js).
   "pending_item_closed_by_pullback",
+  // 2027-01-01 (owner 15:16–15:37) — Admin sheet import / undo, stock changes by import (item-master/importHandlers.js, DB 122).
+  "item_import_applied", "item_import_undone", "stock_import_correction",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {

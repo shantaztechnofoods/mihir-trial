@@ -67,6 +67,7 @@ function fromRow(r) {
   return {
     id:               r.id,
     code:             r.code,
+    nickname:         r.nickname || "",        // 2027-01-01 (owner 15:16, migration 122): the name the company uses; "" on old rows
     name:             r.name,
     category:         r.category,
     unit:             r.unit || "",
