@@ -45,7 +45,8 @@ await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(seed); await 
 await login(p, "admin", "admin123");
 await p.locator("button, a").filter({ hasText: /User Management|Users/ }).first().click(); await p.waitForTimeout(800);
 const row = (u) => p.locator("tr").filter({ has: p.locator("div.font-mono", { hasText: new RegExp(`^${u}$`) }) });
-const openAdd = async () => { await p.getByRole("button", { name: /Add (New )?User|\+ Add/ }).first().click(); await p.waitForTimeout(300); return p.locator("form"); };
+// 2027-01-01: the form opens on "By job"; this suite tests the Department Staff tab (kept).
+const openAdd = async () => { await p.getByRole("button", { name: /Add (New )?User|\+ Add/ }).first().click(); await p.waitForTimeout(300); const fm = p.locator("form"); await fm.getByRole("tab", { name: "Department Staff" }).click(); return fm; };
 const fillPw = async (f, a, c = a) => { const ins = await f.locator("input[type=password]").all(); await ins[0].fill(a); if (ins[1]) await ins[1].fill(c); };
 
 // ── 1. The form refuses what the server would refuse ────────────────────────

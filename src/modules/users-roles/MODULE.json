@@ -15,6 +15,7 @@
   ],
   "shared": [
     "shared/components/PageHeader.jsx",
+    "shared/components/SafeBoundary.jsx",
     "shared/ui/toast.js",
     "shared/ui/useDialogFocus.js"
   ],
@@ -35,6 +36,7 @@
       "utils/failMessage.js",
       "utils/handoverLogic.js",
       "utils/inFlight.js",
+      "utils/lazyImport.js",
       "utils/roleEditor.js",
       "utils/settle.js"
     ]
