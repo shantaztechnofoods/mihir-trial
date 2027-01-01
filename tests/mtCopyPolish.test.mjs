@@ -57,7 +57,7 @@ test("'Not saved' is no longer shouted in capitals", () => {
 });
 
 test("send / take-back dialogs name the action; buttons are verbs; 'Are you sure?' kept", () => {
-  const mp = src(MP);
+  const mp = src(MP) + src("modules/machine-tracker/MtRareSheets.jsx");   // 2027-01-01: the two dialogs moved verbatim (MT chunk budget)
   assert.match(mp, /<h3[^>]*>Send \{rackSendAsk\.name\} to \{rackSendAsk\.to\}\?<\/h3>/);
   assert.match(mp, /<h3[^>]*>Take \{name\} back from \{h\.toDepartment\}\?<\/h3>/);
   assert.equal((mp.match(/>Are you sure\?<\/p>/g) || []).length, 2, "both dialogs still ask 'Are you sure?'");
