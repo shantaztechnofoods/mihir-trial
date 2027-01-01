@@ -59,6 +59,7 @@ import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
+import "./rackAlign.css";   // 2027-01-01 (owner 14:42): Production Rack View — M row and R row aligned across every column, for every login (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts, readyLoginSummary, machinesInReady } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
@@ -3160,8 +3161,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 )}
                                 <RackSerialsChip slotId={sl.id} machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers }} onOpen={() => { setRackPanelTab("serials"); setRackPanel(sl.id); }} />{sl.status === "assembled" && (
                                   <>
-                                    <div className="text-[9px] font-bold mt-1 px-1.5 py-0.5 rounded-full inline-block"
-                                         style={{ background: "rgba(21,128,61,0.10)", color: "#15803d" }}>✓ Assembled{niN ? ` · ${niN} part${niN === 1 ? "" : "s"} owed` : ""}</div>
+                                    {/* 2027-01-01 (owner 14:42 / 11:07): the second "✓ Assembled" pill is gone — the status pill above already says Assembled and the "Missing: …" line lists the owed parts */}
                                     {rackOnlyView && faceHo && faceCanSend && canAcceptHandover(canDo, faceHo.toDepartment) && !!onAcceptHandover && ((h) => (   /* 2027-01-01 (owner 11:35 / 12:13): the department head's Take from Rack (release + Accept), moved from the old card list onto the crate */
                                       <button data-needs-net type="button" data-staff-take={h.id} className="mt-1.5 w-full min-h-[44px] rounded-lg px-2 py-1.5 text-[12px] font-black text-white" style={{ background: "#7c3aed" }}
                                               disabled={!!acceptModal || rackTakeBusy === h.id || !!holdBlockMsg(m)}

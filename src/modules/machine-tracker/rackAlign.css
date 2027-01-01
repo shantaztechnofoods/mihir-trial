@@ -1,0 +1,16 @@
+/* 2027-01-01 (owner 14:42): "ये अलाइनमेंट सीधा करो ... जो भी जगह पे होगा" — Production Rack View alignment,
+   for every login that sees it (admin, Production Head, Store, Assembly, Mechanical).
+   Root cause: world-ui.css `[data-staff-section] .grid { align-items: start }` also hit the rack shelf
+   once Mechanical got the same rack view inside a staff section, so each column took its own height and
+   the old `auto 1fr 1fr` split inside a column let a tall crate push its neighbour down.
+   Now the shelf stretches again, and every column shares the shelf's rows (CSS subgrid): the label row,
+   the M crate row and the R crate row are each ONE row across all columns on a shelf line — same top
+   edge, same height. Empty crates are as tall as the filled crates in their row, content stays at the
+   top, the rack number stays at the bottom. Display only: no logic, nothing hidden. */
+.rack-shelf.grid.grid { align-items: stretch; }
+@supports (grid-template-rows: subgrid) {
+  .rack-shelf.grid.grid { grid-auto-rows: auto; }
+  .rack-shelf > .rack-set.rack-set { grid-row: span 3; grid-template-rows: subgrid; row-gap: 8px; align-self: stretch; }
+}
+.rack-shelf > .rack-set > .rack-crate { height: 100%; }
+.rack-shelf > .rack-set > .rack-crate > div:last-child { margin-top: auto; flex-shrink: 0; }
