@@ -6,7 +6,10 @@ import React, { lazy, Suspense } from "react";
 import { importWithReload } from "../../utils/lazyImport.js";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 
-const LazyStoreDesk = lazy(() => importWithReload(() => import("./StoreDeskView.jsx")).then((m) => ({ default: m.StoreDeskView })));
+// 2027-01-01 (owner 09:54): StoreDeskMore.jsx (Work to complete + department dashboard) loads in parallel with the
+// desk and is handed to it as More, so both paint together (no layout shift) and neither chunk grows.
+const LazyStoreDesk = lazy(() => Promise.all([importWithReload(() => import("./StoreDeskView.jsx")), importWithReload(() => import("./StoreDeskMore.jsx"))])
+  .then(([m, x]) => ({ default: (p) => <m.StoreDeskView {...p} More={x.StoreDeskMore} /> })));
 
 export function StoreDeskView(props) {
   return <SafeBoundary name="mt-store-desk" label="the store desk" render={() => (

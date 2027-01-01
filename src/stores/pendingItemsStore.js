@@ -264,6 +264,24 @@ export async function createPendingItem(p) {
   return { success: true, item: fromRow(data) };
 }
 
+// 2027-01-01 (owner 09:54 "ऐड पेंडिंग"): the store desk's Add pending. Supabase: the SECURITY DEFINER function
+// store_raise_pending_item (migration 121) is the only way in for a Stores-side login (the RLS insert policies are not
+// changed); it records raised_in_department 'Stores' and raised_by = the caller. Local mode: the usual local insert.
+export async function storeRaisePendingItem(p) {
+  if (!isSupabaseEnabled()) return createPendingItem({ ...p, raisedInDepartment: "Stores" });
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  let data, error;
+  try {
+    ({ data, error } = await c.rpc("store_raise_pending_item", {
+      p_machine_id: Number(p.machineId), p_description: p.description, p_assigned_department: p.assignedDepartment,
+      p_kind: p.kind || "fault", p_item_code: p.itemCode || null, p_item_name: p.itemName || null,
+      p_qty: p.qty === "" || p.qty == null ? null : Number(p.qty), p_reason: p.reason || null,
+    }));
+  } catch (e) { error = e; }
+  if (error) { console.error("[pending_items:storeRaise] failed", error); return { success: false, error: error.message || "Could not save the job." }; }
+  return { success: true, item: fromRow(data) };
+}
+
 // 2026-12-06 — an UPDATE that matched 0 rows is either "someone already did
 // it" or "RLS filtered the row out for this user". Re-read the row to tell
 // them apart; when the row is still open (or not visible at all) the user

@@ -15,6 +15,7 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
         const { ModalX, ReasonChips, VoiceNoteRecorder, FocusDialog } = kit;   // eslint-disable-line no-unused-vars
         const m = raiseModal.machine;
         const here = m.currentDepartment || m.stage;
+        const from = raiseModal.from || here;   // 2027-01-01 (owner 09:54): the store desk's Add pending is raised from "Stores" (any department may be called)
         // Any production department except the one reporting — you do not call
         // yourself. "BOM Issued" and "Ready" are not departments that do work.
         const toStores = raiseDept === STORES;
@@ -31,8 +32,9 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
           if (raiseDept === STORES && !part.itemName) part.itemName = desc.slice(0, 120);
           const r = await onRaisePendingItem({
             machineId: m.id, description: desc,
-            assignedDepartment: raiseDept, raisedInDepartment: here,
+            assignedDepartment: raiseDept, raisedInDepartment: from,
             itemCode: part.itemCode || "", itemName: part.itemName || "", qty: part.qty ?? null, reason: part.reason || "",
+            ...(raiseModal.viaStore ? { viaStore: true } : {}),   // 2027-01-01: the store desk's Add pending (DB 121)
           });
           setRaiseBusy(false);
           if (r && r.success === false) { setRaiseErr(r.error || "Could not save the issue."); return; }
@@ -105,7 +107,7 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
                     className="w-full rounded-lg px-3 h-11 text-[13px] text-slate-800 outline-none"
                     style={{ background: "var(--surface-elevated)", border: "2px solid rgba(239,68,68,0.45)" }}>
               <option value="">— choose —</option>
-              <AssigneeOptions here={here} />
+              <AssigneeOptions here={from} />
             </select>
 
             <p className="text-[11px] text-slate-500 mt-3">
