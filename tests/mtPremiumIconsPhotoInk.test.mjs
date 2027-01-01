@@ -56,7 +56,7 @@ test("item 1: the icon sits BESIDE the name on the boarding pass, stepper, staff
   assert.match(mp, /in <span className="whitespace-nowrap"><StageIcon stage=\{dept\} \/>\{dept\}<\/span>/);
   assert.match(mp, /from <span className="whitespace-nowrap"><StageIcon stage=\{h\.fromDepartment\} \/>\{(h\.fromDepartment|fromDeptWord\(h\))\}<\/span>/);
   // 2027-01-01 (owner 11:35): the "On the rack for you" card list became the rack view (crates: slot name + state word)
-  assert.match(mp, /<RackMini families=\{physicalFamilies\} forMe=\{rackForMe\}/);
+  assert.match(mp, /<div data-mt-rack-section data-staff-section=\{rackOnlyView \? "On the rack for you" : undefined\}>/);
   assert.match(mp, /<StageIcon stage=\{d\} size=\{16\} \/>\{d\}<\/span>/, "staff header: each of my departments");
   // 2026-12-25 15:04 (owner "decision aap lo"): the summary boxes are one line in the Factory line band; the icon stays beside the label.
   assert.match(read("src/modules/machine-tracker/MtNavSummary.jsx"), /\{c\.stage && StageIcon && <StageIcon stage=\{c\.stage\} size=\{14\} \/>\}\{c\.label\}/);

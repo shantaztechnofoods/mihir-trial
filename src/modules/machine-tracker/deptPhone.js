@@ -60,11 +60,12 @@ export function filterCss(key, ids = []) {
   const keep = TILE_SECTIONS[key].map((t) => `:not([data-staff-section="${esc(t)}"])`).join("");
   const mids = (ids || []).map((id) => `:not([data-mt-mid="${esc(id)}"])`).join("");
   // 2027-01-01 (owner 11:35): Rack shows the whole rack view (every crate, empty ones too), not only its machines
+  // 2027-01-01 (owner 12:13): it is the SAME Production Rack View (a page section outside the board), so the board's
+  // own sections all rest and the rack view stays
   if (key === "rack") return [
-    `${root} > :not(:has(.wu-staff)):not(.wu-staff){display:none!important}`,
-    `${root} .wu-staff > :not([data-staff-hero]):not(.wu-staff-hero):not([data-staff-section]):not(.dpx-keep){display:none!important}`,
-    `${root} [data-staff-section]${keep}{display:none!important}`,
-    `${root} [data-staff-section] .wu-section-head{display:none!important}`,
+    `${root} > :not(:has(.wu-staff)):not(.wu-staff):not([data-mt-rack-section]){display:none!important}`,
+    `${root} .wu-staff > :not([data-staff-hero]):not(.wu-staff-hero):not(.dpx-keep){display:none!important}`,
+    `${root} [data-mt-rack-section]{display:block!important}`,
   ].join("\n");
   return [
     // everything that is not the board itself (My work today, Today line, near-limit strip, Factory line…)

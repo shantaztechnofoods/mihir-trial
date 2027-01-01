@@ -2,6 +2,9 @@
    Phone only (max-width 767px). A laptop / tablet never shows these pieces and keeps today's layout.
    Size rhythm 4/8; one elevation scale: L1 card = 1px border + 0 1px 2px; pressed = transform/opacity only. */
 .dpx-tiles, .dpx-state, .dpx-rem { display: none; }
+/* 2027-01-01 (owner 12:13): Mechanical sees the Production Rack View only to take its assembled machine — no Fill Rack
+   (it cannot issue a BOM), phone and laptop alike */
+[data-mt-rack-section][data-staff-section="On the rack for you"] :is([data-rack-fill], [data-rack-fill-why], [data-rack-fill-why-same], [data-rack-fill-short]) { display: none; }
 
 @media (max-width: 767px) {
   .dpx-tiles { display: flex; flex-direction: column; gap: 8px; order: 1; margin: 0; }

@@ -102,7 +102,7 @@ import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
 import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
-import { useDeptTake, takeAcceptTitle, DeptTakeButton, CrateTakeButton, RackMini } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
+import { useDeptTake, takeAcceptTitle, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -971,6 +971,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // department) instead of "No department assigned", and the Production Rack View with Fill Rack / Direct
   // Production (Send / Remove stay behind their own permissions; machines.release is not needed).
   const isStoreDesk = staffMode && !isProdHead && !isFloorLogin && !hasDepartments && canDo("outward", "bom");
+  // 2027-01-01 (owner 11:35 / 12:13): the department that takes machines off the rack (Mechanical) sees the SAME Production Rack View (phone: from its Rack tile) and takes its assembled machine from the crate.
+  const rackOnlyView = staffMode && !isProdHead && !isAssemblyFloor && !isStoreDesk && myDepartments.some((d) => isRackReleaseHop("Assembly", d));
   // 2026-11-03 — staff "My Dashboard" panel (read-only; see StaffMyDashboard).
   const [myDashOpen, setMyDashOpen] = useState(false);
   const canReleaseFromRack = canDo("machines", "release") || isAdminUser;
@@ -2195,7 +2197,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             { key: "rack",   label: "Rack",   n: rackForMe.length,  sec: "On the rack for you" },
             { key: "accept", label: "Accept", n: toAccept.filter((h) => !adminOnlyAccept(h)).length, sec: "To accept" },   // 2026-12-24 (leftover D): not a hand-over only an admin may accept
             { key: "work",   label: "Work",   n: myWorking.length,  sec: "In your department" },
-            { key: "send",   label: "Send",   n: sentOn.length,     sec: "Sent on" },
+            { key: "send",   label: "Send",   n: sentOn.filter((m) => !isAwaitingRelease(machineHandover(m))).length, sec: "Sent on" },   // 2027-01-01 (owner 12:08): a machine put back on the rack is not "sent"
           ];
           const canActOn = { rack: (canTakeFromRack && canAccept) || rackForMe.some(deptTake.mayTake), accept: canAccept, work: true };   // 2027-01-01 (owner 09:43): the department takes from the rack itself
           const nowStep = (route.find((r) => r.key !== "send" && r.n > 0 && canActOn[r.key]) || route.find((r) => r.n > 0) || route[3]).key;
@@ -2238,7 +2240,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     </button>
                   )}
                 </div>
-                {!isProdHead && hasDepartments && <DeptTilesLazy working={myWorking} toAccept={toAccept.filter((h) => !adminOnlyAccept(h))} sentOn={sentOn} rack={rackForMe} machineOf={machineOf} isLate={acceptLateNow} rackTile={rackReceiver} />}{/* 2026-12-31 11:32 (owner): On hold · Working · Sent by me (+ To accept / On rack) — tap shows only those machines; phone only */}
+                {!isProdHead && hasDepartments && <DeptTilesLazy working={myWorking} toAccept={toAccept.filter((h) => !adminOnlyAccept(h))} sentOn={sentOn.filter((m) => !isAwaitingRelease(machineHandover(m)))} rack={rackForMe} machineOf={machineOf} isLate={acceptLateNow} rackTile={rackReceiver} />}{/* 2026-12-31 11:32 (owner): On hold · Working · Sent by me (+ To accept / On rack) — tap shows only those machines; phone only */}
                 {!isProdHead && hasDepartments && (
                   <nav className="wu-route" aria-label="Your work, step by step" data-staff-route>
                     {route.map((r, i) => (
@@ -2327,25 +2329,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               )}
 
               {/* On the rack for my department: take it myself */}
-              {!isProdHead && (rackForMe.length > 0 || rackReceiver) && (   /* 2027-01-01 (owner 11:35): the rack view (crates) instead of a card list; on a phone it opens from the Rack tile */
-                <Section title="On the rack for you" count={rackForMe.length}>
-                  <RackMini families={physicalFamilies} forMe={rackForMe} action={(h, m) => (m && m.holdActive ? <>{heldNote(m, "take it")}{holdBtn(m)}</> : canTakeFromRack && canAccept ? (
-                            <button data-needs-net type="button" data-staff-take={h.id} className={`${btn} wu-rack`}
-                                    disabled={!!acceptModal || rackTakeBusy === h.id}
-                                    onClick={async () => {
-                                      if (acceptModal || rackTakeBusy) return;
-                                      const r = await withBusy(setRackTakeBusy, h.id, () => onReleaseHandover(h.id), "Could not take.");   // 2026-12-21 (owner 17:53, sweep fix 2): busy always resets, even on a throw
-                                      if (!r || r.success === false) { showToast("Could not take", failText(r), "urgent"); return; }
-                                      openAcceptModal({ ...h, ...(r.handover || {}), releasedAt: (r.handover && r.handover.releasedAt) || new Date().toISOString() });
-                                    }}>
-                              <LeadLabel text={rackTakeBusy === h.id ? "⏳ Please wait…" : "📥 Take from Rack"} />
-                            </button>
-                          ) : deptTake.mayTake(h) ? (<DeptTakeButton h={h} cls={btn} disabled={!!acceptModal} onOpen={(x) => openAcceptModal({ ...x, takeFromRack: true })} />
-                          ) : (
-                            <div className="wu-note wu-note-rack">Waiting for your head to take it — your head or admin sends it from the rack</div>
-                          ))} />
-                </Section>
-              )}
+              {/* 2027-01-01 (owner 11:35 / 12:13): the rack list is gone — Mechanical's rack is the Production Rack View below (Rack tile on a phone) */}
 
               {isAssemblyFloor && <RackJumpLazy log={machineLog} pend={pendingForMachine} held={holdBlockMsg} ready={dataReady} />}{/* 2027-01-01 (owner 11:05): no Start assembly cards here — one Go to rack line; Start assembly is on the crate */}
               {/* To accept */}
@@ -3012,9 +2996,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             first working department's job, so a floor login elsewhere in the
             line has no use for this and it is hidden from them. Staff see it
             as Production Head or as the Assembly floor login (2026-11-04). */}
-        {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
-        {idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk) : mtTab === "production") && (
-        <div data-mt-rack-section>
+        {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk || rackOnlyView) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
+        {idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk || rackOnlyView) : mtTab === "production") && (
+        <div data-mt-rack-section data-staff-section={rackOnlyView ? "On the rack for you" : undefined}>{/* 2027-01-01 (owner 12:13): Mechanical's rack = this view; the section name keeps My work today / bell jumps */}
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">
               <div className="sec-icon" style={{ background: "rgba(37,99,235,0.08)", color: "#2563eb" }}>
@@ -3099,7 +3083,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const niList = notIssuedOpenFor(m);
                       const niN = niList.length;
                       return (
-                        <button key={sl.id} type="button" data-slot={sl.id} data-serial={m ? (m.serialNo || "") : ""} data-slot-state={sl.status}
+                        <button key={sl.id} type="button" data-mt-mid={m ? m.id : undefined} data-slot={sl.id} data-serial={m ? (m.serialNo || "") : ""} data-slot-state={sl.status}
                                 aria-label={`${slotLabel(sl.id)}: ${st.label}${m ? ` · BOM Ready · ${niN} Pending · ${m.serialNo || m.bomKey}` : ""}`}
                                 onClick={() => setRackPanel(sl.id)}
                                 className="rack-crate text-left rounded-xl p-2 pt-3.5 relative focus-visible:ring-2"
@@ -3169,7 +3153,19 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   <>
                                     <div className="text-[9px] font-bold mt-1 px-1.5 py-0.5 rounded-full inline-block"
                                          style={{ background: "rgba(21,128,61,0.10)", color: "#15803d" }}>✓ Assembled{niN ? ` · ${niN} part${niN === 1 ? "" : "s"} owed` : ""}</div>
-                                    {faceCanSend && (
+                                    {rackOnlyView && faceHo && faceCanSend && canAcceptHandover(canDo, faceHo.toDepartment) && !!onAcceptHandover && ((h) => (   /* 2027-01-01 (owner 11:35 / 12:13): the department head's Take from Rack (release + Accept), moved from the old card list onto the crate */
+                                      <button data-needs-net type="button" data-staff-take={h.id} className="mt-1.5 w-full min-h-[44px] rounded-lg px-2 py-1.5 text-[12px] font-black text-white" style={{ background: "#7c3aed" }}
+                                              disabled={!!acceptModal || rackTakeBusy === h.id || !!holdBlockMsg(m)}
+                                              onClick={async (e) => {
+                                                e.stopPropagation();
+                                                if (acceptModal || rackTakeBusy) return;
+                                                const r = await withBusy(setRackTakeBusy, h.id, () => onReleaseHandover(h.id), "Could not take.");   // 2026-12-21 (owner 17:53, sweep fix 2): busy always resets, even on a throw
+                                                if (!r || r.success === false) { showToast("Could not take", failText(r), "urgent"); return; }
+                                                openAcceptModal({ ...h, ...(r.handover || {}), releasedAt: (r.handover && r.handover.releasedAt) || new Date().toISOString() });
+                                              }}>
+                                        <LeadLabel text={rackTakeBusy === h.id ? "⏳ Please wait…" : "📥 Take from Rack"} />
+                                      </button>))(faceHo)}
+                                    {faceCanSend && !(rackOnlyView && canAcceptHandover(canDo, faceHo.toDepartment) && !!onAcceptHandover) && (
                                       <button data-needs-net type="button" data-rack-send={sl.id} onClick={faceSend}
                                               disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "send" : undefined}
                                               className="mt-1.5 w-full rounded-lg px-2 py-1.5 text-[10px] font-black text-white disabled:opacity-50 disabled:cursor-not-allowed"
@@ -3178,7 +3174,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                         → Send to {faceHo.toDepartment}
                                       </button>
                                     )}
-                                    {!faceCanSend && faceHo && deptTake.mayTake(faceHo) && <CrateTakeButton slotId={sl.id} h={faceHo} machine={m} held={holdBlockMsg(m)} disabled={!!acceptModal} onOpen={(x) => openAcceptModal({ ...x, takeFromRack: true })} />}
+                                    {!faceCanSend && faceHo && (deptTake.mayTake(faceHo) ? <CrateTakeButton slotId={sl.id} h={faceHo} machine={m} held={holdBlockMsg(m)} disabled={!!acceptModal} onOpen={(x) => openAcceptModal({ ...x, takeFromRack: true })} /> : myDepartments.includes(faceHo.toDepartment) ? <div data-rack-head-note={sl.id} className="text-[12px] font-semibold mt-1.5" style={{ color: "#334155" }}>Your head sends it from the rack</div> : null)}
                                   </>
                                 )}
                               </>

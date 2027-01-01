@@ -9,7 +9,6 @@
 import { useRef, useState } from "react";
 import { mayTakeFromRack, takeRpcOff, markTakeRpcOff } from "../../utils/rackTake.js";
 import { slotLabel } from "../../utils/rackSlots.js";
-import { RACK_UNIT_COLORS, RACK_UNIT_STATUS } from "./constants.js";
 import { failText } from "./failText.js";
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
@@ -64,16 +63,6 @@ export function useDeptTake({ onTakeFromRack, onAcceptHandover, canDo, canAccept
   return { mayTake, parked, releaseThenAccept, resuming };
 }
 
-// Big button on the staff "On the rack for you" card.
-export function DeptTakeButton({ h, onOpen, disabled, cls }) {
-  return (
-    <button data-needs-net type="button" data-staff-take={h.id} data-dept-take={h.id} className={`${cls} wu-rack`}
-            disabled={!!disabled} onClick={() => onOpen(h)}>
-      Take from rack
-    </button>
-  );
-}
-
 // Button on the rack crate face (a login of the receiving department that also sees the Rack View).
 export function CrateTakeButton({ slotId, h, machine, held, onOpen, disabled }) {
   return (
@@ -84,36 +73,5 @@ export function CrateTakeButton({ slotId, h, machine, held, onOpen, disabled }) 
             title={held || `Take ${(machine && (machine.serialNo || machine.bomKey)) || "this machine"} into ${h.toDepartment} — this rack becomes empty`}>
       Take from rack
     </button>
-  );
-}
-
-// 2027-01-01 (owner 11:35 IST): "उसके बाजू में ऐसे एक चौथा बटन दे दो रैक नाम का, उसको भी रैक व्यू ही दिखना चाहिए। वो खाली रैक,
-// उसको वो रैक खाली असेंबल हो गया है, उसको वो ले सकते ... वो रैक में क्लिक करके वहां से खाली उठा सकता है".
-// RackMini — the receiving department's read-only rack view (the same crates as the Production Rack View): every unit
-// says Empty / Filled / In assembly / Assembled; only an assembled crate whose machine waits for THIS department gets
-// its action (action(h, m): Take from rack → the same Accept popup, or the head's / hold note). View only otherwise.
-const mSid = (x) => (x == null ? "" : String(x));
-export function RackMini({ families = [], forMe = [], action }) {
-  const units = families.flatMap((f) => [0, 1].flatMap((i) => (f.columns[0] || []).map((rack) => ({ f, rack, sl: rack.slots[i] }))).filter((u) => u.sl));
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2" data-rack-mini>
-      {units.map(({ f, rack, sl }) => {
-        const m = sl.machine || null;
-        const st = RACK_UNIT_STATUS[sl.status] || RACK_UNIT_STATUS.empty;
-        const h = m ? forMe.find((x) => mSid(x.machineId) === mSid(m.id)) : null;
-        const color = RACK_UNIT_COLORS[`${rack.tier}-${f.label}`] || f.color || "#475569";
-        return (
-          <div key={sl.id} className="dtk-crate rounded-xl bg-white p-2 text-center" data-mini-slot={sl.id} data-mini-state={sl.status} data-mt-mid={m ? m.id : undefined}
-               style={{ border: "1px solid var(--border-subtle, #e2e8f0)", borderTop: `4px solid ${color}` }}>
-            <div className="text-[16px] font-black leading-tight" style={{ color }}>{slotLabel(sl.id)}</div>
-            <div className="mt-1 inline-flex items-center gap-1 text-[12px] font-bold px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.fg }}>
-              <span className="w-1.5 h-1.5 rounded-full" style={{ background: st.dot }} aria-hidden="true" />{st.label}
-            </div>
-            {m && <div className="text-[12px] font-mono font-black mt-1 truncate" style={{ color: "var(--text-strong, #0f172a)" }}>{m.serialNo || m.bomKey}</div>}
-            {h && action ? <div className="mt-1.5 text-left">{action(h, m)}</div> : null}
-          </div>
-        );
-      })}
-    </div>
   );
 }

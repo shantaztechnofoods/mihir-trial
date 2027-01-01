@@ -45,7 +45,7 @@ test("finish words: Done — put back on rack <slot> for a rack machine in Assem
 
 test("Sent on row: rack-parked hand-over waits on the rack for the next department", () => {
   const m = rackM({ stage: "Assembly", currentDepartment: "Assembly" });
-  assert.equal(sentOnText(m, { toDepartment: "Mechanical" }, true), "On rack M-10 (2) — waiting for Mechanical");
+  assert.equal(sentOnText(m, { toDepartment: "Mechanical" }, true), "On rack M-10 (2) — assembled");   // 2027-01-01 (owner 12:08): on the rack, not sent
   assert.equal(sentOnText(m, { toDepartment: "Mechanical" }, false), "→ Mechanical · awaiting accept");
   assert.equal(fromDeptWord({ fromDepartment: "BOM Issued", toDepartment: "Assembly" }), "Stores", "the store's issue reads Stores");
   assert.equal(fromDeptWord({ fromDepartment: "Electrical", toDepartment: "Trial" }), "Electrical");

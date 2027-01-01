@@ -86,8 +86,7 @@ test("handler: refuses other departments and held machines; Supabase take mirror
 test("source: Take from rack opens the SAME Accept popup; release only on Confirm Acceptance; Send off rack unchanged", () => {
   const P = readSrc("src/modules/machine-tracker/MachinePage.jsx");
   const D = readSrc("src/modules/machine-tracker/deptTake.jsx");
-  assert.match(P, /\) : deptTake\.mayTake\(h\) \? \(<DeptTakeButton h=\{h\} cls=\{btn\} disabled=\{!!acceptModal\} onOpen=\{\(x\) => openAcceptModal\(\{ \.\.\.x, takeFromRack: true \}\)\} \/>/);
-  assert.match(P, /\{!faceCanSend && faceHo && deptTake\.mayTake\(faceHo\) && <CrateTakeButton /);
+  assert.match(P, /\{!faceCanSend && faceHo && \(deptTake\.mayTake\(faceHo\) \? <CrateTakeButton slotId=\{sl\.id\} h=\{faceHo\} machine=\{m\} held=\{holdBlockMsg\(m\)\} disabled=\{!!acceptModal\} onOpen=\{\(x\) => openAcceptModal\(\{ \.\.\.x, takeFromRack: true \}\)\} \/> : myDepartments\.includes\(faceHo\.toDepartment\) \? <div data-rack-head-note/);
   assert.match(P, /if \(handover\.takeFromRack && deptTake\.parked\(handover\)\) return deptTake\.releaseThenAccept\(handover, setAcceptModal\);/);
   assert.ok(P.indexOf("deptTake.parked(handover)") > P.indexOf("const submitAcceptHandover = async"), "the release is inside the Accept confirm");
   assert.ok(P.indexOf("deptTake.parked(handover)") > P.indexOf("if (!sigSvg) {", P.indexOf("const submitAcceptHandover = async")), "after the signature / people / checklist checks");

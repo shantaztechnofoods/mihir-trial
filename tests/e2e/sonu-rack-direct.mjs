@@ -1,7 +1,7 @@
 // 2026-12-31 (owner 14:16 / 16:53 / 16:56 IST) — Sonu (Assembly) on a phone (360 / 390) and a laptop (1366):
 //   1. (since 2027-01-01 11:05) no first-screen cards: a Go to rack line near the top; the crate says To assemble and
 //      carries Start assembly (the crate's Assemble handler); 2. the card then reads "Done — put back on rack <slot>"; the confirm popup keeps the
-//      slot; 3. after the return the Sent on row reads "On rack <slot> — waiting for Mechanical", Mechanical has its own
+//      slot; 3. after the return the Sent on row reads "On rack <slot> — assembled" (2027-01-01 12:08; not counted as Sent by me), Mechanical has its own
 //      Take from rack (2027-01-01); 4. badges "Rack <slot>" / "Direct — no rack"; the store popup in plain words;
 //   5. a Direct Production issue arrives in Assembly's "To accept" (BOM Issued → Assembly hand-over), not workable
 //      until accepted; the rack flow is unchanged.
@@ -91,7 +91,11 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
   const hs = await ls(p, "erp_handovers");
   ok(tag + "returned to the rack: hand-over Assembly → Mechanical waits on the rack", hs.some((h) => String(h.machineId) === "72" && h.toDepartment === "Mechanical" && h.releaseRequired && !h.releasedAt && h.status === "pending"));
   const sent = p.locator('[data-sent-on="72"]');
-  ok(tag + 'Sent on reads "On rack M-10 (2) — waiting for Mechanical"', /On rack M-10 \(2\) — waiting for Mechanical/.test(await sent.innerText()) && !/awaiting accept/.test(await sent.innerText()));
+  ok(tag + 'Sent on reads "On rack M-10 (2) — assembled"', /On rack M-10 \(2\) — assembled/.test(await sent.innerText()) && !/awaiting accept/.test(await sent.innerText()));
+  // 2027-01-01 (owner 12:08, Live): put back on the rack ≠ sent. Not in "Sent by me"; Sonu's rack view shows EVERY slot with its state.
+  if (W < 768) ok(tag + "the rack machine does not count as Sent by me (tile 0)", await p.locator('[data-dpx-tile="sent"]').getAttribute("data-n") === "0");
+  ok(tag + "Sent on never says → Mechanical · awaiting accept for it", !/→ Mechanical · awaiting accept/.test(await sent.innerText()));
+  ok(tag + "Sonu's rack view shows all 12 slots with their state; M-10 (2) Assembled", await p.locator("[data-mt-rack-section] [data-slot]").count() === 12 && await p.locator('[data-slot="M-10-1#2"][data-slot-state="assembled"]').count() === 1 && await p.locator('[data-mt-rack-section] [data-slot-state="empty"]').count() === 11);
   await sent.scrollIntoViewIfNeeded(); await shot(p, `${W}-04-sent-on-rack`);
   ok(tag + "no page errors (Sonu)", errs.length === 0, errs.join(" | "));
   let state = await snap(p); await b.close();
@@ -100,7 +104,7 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
   ({ b, p, errs } = await launch(withState(state), { width: W, height: H }));
   await login(p, "mstaff", "mstaff123"); await gotoMT(p);
   if (W < 768) { await p.locator('[data-dpx-tile="rack"]').click(); await settle(p, 600); }   // owner 2027-01-01 11:35: phone rack view opens from the Rack tile
-  ok(tag + "Mechanical sees it on the rack with its own Take from rack", /Take from rack/.test(await p.locator("[data-staff-section='On the rack for you']").innerText().catch(() => "")) && await p.locator("[data-dept-take]").count() === 1);
+  ok(tag + "Mechanical sees it on the rack with its own Take from rack", /Take from rack/.test(await p.locator("[data-staff-section='On the rack for you']").innerText().catch(() => "")) && await p.locator("[data-rack-take]").count() === 1);
   ok(tag + "Mechanical has no Accept for the rack machine yet", await p.locator("[data-staff-accept]").count() === 0);
   await b.close();
 

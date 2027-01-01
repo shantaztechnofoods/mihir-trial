@@ -60,6 +60,15 @@ UPDATE public.machine_log SET hold_active = true, hold_reason = 'Part not arrive
 CREATE OR REPLACE FUNCTION pg_temp.take(p_uid text, p_hid bigint) RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.q_user(p_uid, format($q$SELECT (public.mt_take_from_rack(%s)->>'released_by')$q$, p_hid)) $f$;
 
+-- Owner 2027-01-01 12:13: Mechanical must SEE its parked machines (existing department RLS, nothing widened).
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department,rack_slot) VALUES
+ (1196,'M-20','K','SN-1196','BOM Issued','active',current_date,'[]','BOM Issued','M-20-1#1');
+SELECT pg_temp.chk('Mechanical staff sees the parked hand-over (to Mechanical) under the existing select policy',
+  pg_temp.q_user(:MEC, $q$SELECT count(*)::text FROM public.handover_events WHERE id IN (11910,11920)$q$) = '2');
+SELECT pg_temp.chk('Mechanical staff sees the parked machine (machine_in_scope via its hand-over)',
+  pg_temp.q_user(:MEC, $q$SELECT count(*)::text FROM public.machine_log WHERE id IN (1191,1192)$q$) = '2');
+SELECT pg_temp.chk('documented limit: a filled rack machine not yet handed to Mechanical stays out of Mechanical''s scope (its crate reads Empty there)',
+  pg_temp.q_user(:MEC, $q$SELECT count(*)::text FROM public.machine_log WHERE id = 1196$q$) = '0');
 -- The old direct UPDATE path stays closed for Mechanical staff (policy handover_events_release NOT widened).
 SELECT pg_temp.chk('Mechanical staff still cannot stamp released_at directly (policy unchanged)',
   pg_temp.q_user(:MEC, $q$WITH u AS (UPDATE public.handover_events SET released_at=now(), released_by=auth.uid() WHERE id=11910 RETURNING id) SELECT count(*)::text FROM u$q$) IN ('0','ERR 42501'));
