@@ -1817,7 +1817,7 @@ export default function App() {
           {"Reconnecting… your work is safe — don't close this page"}
         </div>
       )}
-      <main id="main-content" className="contents" data-page={activePage} key={workDept || "main"}>
+      <main id="main-content" className="contents" data-page={activePage}>
       <PageErrorBoundary
         pageId={activePage}
         buildTag={APP_BUILD}

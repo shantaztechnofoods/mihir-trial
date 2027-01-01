@@ -22,12 +22,13 @@ export function workDeptView(user, wanted) {
 
 /**
  * This tab's remembered department for a user (key per user: another login starts fresh).
- * workDeptMemory(uid) reads (null when none / blocked storage); workDeptMemory(uid, dept) saves.
+ * workDeptMemory(uid) reads (null when none); workDeptMemory(uid, dept) saves and returns dept. Blocked or
+ * missing storage never throws (the storage is read inside the try): reading gives null, a pick still works.
  */
-export function workDeptMemory(uid, dept, s = typeof window !== "undefined" ? window.sessionStorage : null) {
+export function workDeptMemory(uid, dept, s) {
   try {
-    const k = `erp_work_dept:${uid}`;
-    if (dept) { if (uid != null) s.setItem(k, dept); return dept; }
-    return (uid != null && s.getItem(k)) || null;
-  } catch { return null; }
+    s = s || window.sessionStorage;
+    if (dept) s.setItem("erp_work_dept:" + uid, dept);
+    return dept || s.getItem("erp_work_dept:" + uid);
+  } catch { return dept || null; }
 }

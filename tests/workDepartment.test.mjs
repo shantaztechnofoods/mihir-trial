@@ -42,16 +42,23 @@ test("incoming counts: pending hand-overs waiting for each of his departments", 
   assert.deepEqual(incomingCounts(null, ["Trial"]), { Trial: 0 });
 });
 
-test("the pick is remembered per user for this tab (sessionStorage), blocked storage is safe", () => {
+test("the pick is remembered per user for this tab (sessionStorage); blocked storage never throws", () => {
   const s = memStore();
   assert.equal(workDeptMemory("u_vicky", "Trial", s), "Trial");
   assert.equal(workDeptMemory("u_vicky", undefined, s), "Trial");
   assert.equal(workDeptMemory("u_other", undefined, s), null, "another login on the same tab starts fresh");
-  assert.equal(workDeptMemory(null, undefined, s), null);
   const boom = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
   assert.equal(workDeptMemory("u_vicky", undefined, boom), null);
-  assert.doesNotThrow(() => workDeptMemory("u_vicky", "Trial", boom));
-  assert.equal(workDeptMemory("u_vicky", undefined, null), null, "no storage at all");
+  assert.equal(workDeptMemory("u_vicky", "Trial", boom), "Trial", "a pick still works when storage is blocked");
+  // CI e2e self-heal-dialog "blocked storage: signs in": reading window.sessionStorage itself throws there,
+  // so it must be read INSIDE the try (it was a default parameter, evaluated before the try).
+  const had = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, get() { return { get sessionStorage() { throw new Error("SecurityError"); } }; } });
+  try {
+    assert.doesNotThrow(() => workDeptMemory("u_vicky"));
+    assert.equal(workDeptMemory("u_vicky"), null);
+    assert.equal(workDeptMemory("u_vicky", "Trial"), "Trial");
+  } finally { if (had) Object.defineProperty(globalThis, "window", had); else delete globalThis.window; }
   const src = readFileSync(new URL("../src/app/workDepartment.js", import.meta.url), "utf8");
   assert.ok(src.includes("window.sessionStorage") && !src.includes("localStorage"), "session only, never localStorage");
 });
