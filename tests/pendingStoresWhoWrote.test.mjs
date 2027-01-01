@@ -85,7 +85,7 @@ test("Add pending: the chosen assignee survives cleanPendingJobs; empty keeps th
 
 test("wiring: Report Issue offers Stores and is lazy; Finish & Transfer honours the row's assignee; store desk + Pending Stock can Give / Close", () => {
   const ri = readSrc("src/modules/machine-tracker/RaiseIssueModal.jsx");
-  assert.match(ri, /<AssigneeOptions here=\{here\} \/>/);
+  assert.match(ri, /<AssigneeOptions here=\{from\} \/>/);
   assert.match(ri, /setRaiseDept\(STORES\)/);
   assert.match(ri, /Stores called · the part is on the store's To give list/);
   assert.match(readSrc("src/modules/machine-tracker/MachinePage.jsx"), /import \{ RaiseIssueModal \} from "\.\/raiseIssueLazy\.jsx";/);

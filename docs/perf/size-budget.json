@@ -326,6 +326,11 @@
    "raw": 2981,
    "gz": 2104
   },
+  "chunk:storeToGive": {
+   "kind": "shared",
+   "raw": 2522,
+   "gz": 1852
+  },
   "chunk:supabase": {
    "kind": "vendor",
    "raw": 226339,
@@ -615,6 +620,16 @@
    "kind": "page",
    "raw": 6396,
    "gz": 3102
+  },
+  "src/modules/machine-tracker/StoreDeskMore.jsx": {
+   "kind": "page",
+   "raw": 12831,
+   "gz": 5177
+  },
+  "src/modules/machine-tracker/StoreDeskMore.jsx.css": {
+   "kind": "page-css",
+   "raw": 4896,
+   "gz": 2219
   },
   "src/modules/machine-tracker/StoreDeskView.jsx": {
    "kind": "page",
