@@ -106,6 +106,7 @@ import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx
 import { useDeptTake, takeAcceptTitle, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 import { isStorePartSerialEditor } from "./storePartSerials.js";
+import { makeFastSheet, loadFast, prefetchOnIdle } from "./fastCore.js"; import { MtSavingPill } from "./MtSavingPill.jsx";   // 2027-01-01 (owner 16:08): fast buttons — the sheet closes on Confirm, the save runs on behind a small "Saving…" pill
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -717,6 +718,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!finishModal.sendKey) setFinishModal((prev) => prev ? { ...prev, sendKey } : prev);
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
+    const fast = makeFastSheet({ key: `finish:${machine.id}`, label: `Sending ${machine.bomKey}…`, close: () => { draftOutcomeRef.current.finish.failed = true; setFinishModal(null); setTransferBusy(false); afterPaint(() => focusMachineCard(machine.id)); } });   // 2027-01-01 (owner 16:08): closes when the handler passed its checks (draft kept until it answers)
     setTransferBusy(true);
     try {
       await painted;   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
@@ -740,8 +742,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeName: transferrerName,
         mainEmployeeSignatureSvg: null,   // Transfer needs no signature (Accept still does)
         actingMainEmployeeId: null,
-        sendKey,
+        sendKey, onStarted: fast.onStarted,
       });
+      if (fast.closed) { fast.settle(); loadFast().then((m) => m.fastFinishAnswer(res, { machine, fromDepartment, toDepartment, sendKey, photo: finishModal.photo, expectedDurationMinutes, isOverrun, overrunMinutes }, { currentUser, clearDraft, failText, appreciate, showToast, onUpload: onUploadAttachment, savePhoto: saveFinishPhoto, offerRetry: offerFollowUpRetry, finishVerb, reopen: (m2, key) => { openFinishModal(m2); setFinishModal((prev) => (prev && prev.machine && sameId(prev.machine.id, m2.id) ? { ...prev, sendKey: key } : prev)); } })).catch(() => fastFallback(res)); return; }   // sheet already closed: answer by toast
       if (!res || res.success === false) {
         draftOutcomeRef.current.finish.failed = true;
         showToast("Transfer failed", failText(res), "urgent");
@@ -769,7 +772,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       draftOutcomeRef.current.finish.failed = true;
       showToast("Transfer failed", failText(e), "urgent");
     } finally {
-      setTransferBusy(false);
+      setTransferBusy(false); fast.settle();
     }
   };
 
@@ -810,6 +813,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     setAcceptModal({ ...acceptState, draftRestored: acceptRestored });
   };
 
+  const fastFallback = (res) => (res && res.success !== false ? showToast("Saved", "", "info") : showToast("Not saved", failText(res), "urgent"));   // 2027-01-01: the answer chunk could not load
+  const fastAcceptSheet = (handover) => (handover.toDepartment !== "Ready" ? makeFastSheet({ key: `accept:${handover.id}`, label: `Saving ${handover.bomKey}…`, close: () => { draftOutcomeRef.current.accept.failed = true; setAcceptModal(null); afterPaint(() => focusMachineCard(handover.machineId)); } }) : null);   // 2027-01-01 (owner 16:08): not Ready — the Accept sheet closes at the handler's first write (draft kept until it answers)
   const submitAcceptHandover = async () => {
     if (!acceptModal || (acceptModal.busy && !deptTake.resuming())) return;   // 2027-01-01 (owner 09:51): only the Take from rack re-run passes a busy sheet
     const painted = paintOnce(`accept:${acceptModal.handover?.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one accept)
@@ -868,6 +873,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
     if (handover.toDepartment === "Ready") claimReadyCard(handover.machineId);   // the app-shell "🎉 Machine Ready" toast skips this machine; the card shows instead
     let res;
+    const fast = fastAcceptSheet(handover);   // 2027-01-01 (owner 16:08): fast Accept (not Ready)
     try {
     res = await onAcceptHandover({ handoverId: handover.id, password, pendingItemsToRaise, holdReason: holdReason.trim(),
                                          // Pass through so the handler can snapshot the Before-Receive response.
@@ -876,12 +882,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                          // Feature 5 — accept-side team snapshot.
                                          acceptTeamMembers: acceptTeamMembers.filter(Boolean),
                                          // This acceptance's own signature (snapshotted on the hand-over row).
-                                         signatureSvg: sigSvg });
+                                         signatureSvg: sigSvg, onStarted: fast ? fast.onStarted : null });
     } catch (e) {
       res = { success: false, error: (e && e.message) || "Accept failed." };
     } finally {
-      if ((!res || res.success === false) && !isBusyResult(res)) draftOutcomeRef.current.accept.failed = true;
+      if ((!res || res.success === false) && !isBusyResult(res) && !(fast && fast.closed)) draftOutcomeRef.current.accept.failed = true;
     }
+    if (fast && fast.closed) { fast.settle(); loadFast().then((m) => m.fastAcceptAnswer(res, { handover, pendingItemsToRaise, acceptTeamMembers, acceptingLate }, { currentUser, clearDraft, writeTeamMemory, appreciate, reopen: openAcceptModal })).catch(() => fastFallback(res)); return; }   // sheet already closed: answer by toast
     // 2026-12-15 — a second tap while the first Accept is still saving.
     // 2026-12-21 (owner 17:53, sweep fix 2): the running save may belong to a sheet that is gone (page left and
     // opened again), so its answer never reaches this one — busy goes off with "Already saving — please wait a moment."
@@ -981,6 +988,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const canReleaseFromRack = canDo("machines", "release") || isAdminUser;
   const [rackTakeBusy, setRackTakeBusy] = useState(null);
   const deptTake = useDeptTake({ onTakeFromRack, onAcceptHandover, canDo, canAcceptHandover, myDepartments, isAdminUser, handovers, showToast, acceptModal, submit: submitAcceptHandover });   // 2027-01-01 (owner 09:43 / 09:51)
+  useEffect(() => (rackOnlyView || isAdminUser ? prefetchOnIdle(() => import("./takeFromRack.js")) : undefined), [rackOnlyView, isAdminUser]); useEffect(() => prefetchOnIdle(loadFast), []);   // 2027-01-01 (owner 16:08): the Take from rack code is loaded before the first tap
   // 2026-12-21 (owner 18:21, sweep item 6): phone only — each Active Build card is compact (identity, status,
   // hold / late, remarks and EVERY button stay); the stepper's circles / labels open with the
   // card's own "Details" toggle. Laptop cards are unchanged (toggle not rendered, CSS ≤ 767 px).
@@ -1869,6 +1877,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     /* mt-premium (2026-10-31): cream/ivory surfaces and gold hairlines scoped
        to this page only — the rest of the ERP keeps its standard white. */
     <div className="flex-1 overflow-y-auto mt-premium" ref={mtRootRef}>
+      <MtSavingPill />{/* 2027-01-01 (owner 16:08): "Saving…" while a fast Accept / Finish & Transfer saves in the background */}
 
       {/* 2026-11-05 (fast tap) — every pop-up of this page mounts inside a
           permanent display:contents host (no box, no layout change). Mounting

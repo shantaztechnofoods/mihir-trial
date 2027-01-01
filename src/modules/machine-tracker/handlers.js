@@ -9,7 +9,7 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, releaseMachineHold as machineReleaseHold, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
-import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
+import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js"; const loadFast = () => import("./fastSave.js");   // 2027-01-01 (owner 16:08): fast buttons (fastSave.js, own chunk) — same rows, saved sooner (signature id read once per user; card accepted at once)
 import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, READY_ACCEPT_DENIED_TEXT, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration, isAcceptOverdue } from "../../utils/handoverLogic.js";
 import { createResponse, fetchResponsesForHandover } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
@@ -328,7 +328,7 @@ export function createMachineTrackerHandlers(shell) {
     // 2026-12-06 (weak-wifi safety) — one key per send, reused by every retry
     // of it (kept on the open popup). A retry of an attempted send first
     // looks for the hand-over the earlier attempt may have committed.
-    sendKey = null,
+    sendKey = null, onStarted = null,   // onStarted: 2027-01-01 (owner 16:08) fast buttons — called once every check on this device passed, before the first database call
   }) => {
     if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!canFinishTransfer(authCanDo)) return { success: false, error: "You do not have permission to finish and transfer (Machines → Finish & Transfer)." };
@@ -372,7 +372,7 @@ export function createMachineTrackerHandlers(shell) {
       return { success: false, error: "Transfer already in progress for this machine." };
     }
     transferringRef.current.add(machineId);
-    guard.added = true;
+    guard.added = true; if (typeof onStarted === "function") { try { onStarted(); } catch { /* display only */ } }   // 2027-01-01 (owner 16:08): the Finish sheet closes now, the send runs on
     // 2026-12-09 — no timed release here: handleFinishTransfer frees it.
 
     // Cross-user race guard: another operator on another device may have opened
@@ -414,7 +414,7 @@ export function createMachineTrackerHandlers(shell) {
     if (mainEmployeeId && mainEmployeeId === currentUser.id && mainEmployeeSignatureSvg) {
       try {
         const sr = await saveMySignature(currentUser.id, mainEmployeeSignatureSvg);
-        if (sr && sr.success && sr.signature) mainSigId = sr.signature.id || null;
+        if (sr && sr.success && sr.signature) mainSigId = sr.signature.id || null; if (mainSigId) loadFast().then((f) => f.mtSigIdCache.remember(currentUser.id, mainSigId)).catch(() => {});   // 2027-01-01: the cached id follows a new save
       } catch (e) { saveFailed("Signature", e); }
     }
 
@@ -608,7 +608,7 @@ export function createMachineTrackerHandlers(shell) {
     // 2026-12-06 (weak-wifi safety) — each follow-up save is a task; the ones
     // that fail are returned (with their data) so the screen can say "Sent,
     // but 2 jobs not saved — tap to retry" and retry exactly those.
-    const followUps = [];
+    const followUps = []; followUps.together = !res.adopted;   // 2027-01-01 (owner 16:08): a first send saves its checklist + jobs at the same time (an adopted retry stays one by one)
     if (checklistTemplate && Array.isArray(checklistAnswers)) {
       const snap = snapshotResponse({
         machineId, handoverId: res.handover.id, department: fromDepartment,
@@ -800,7 +800,7 @@ export function createMachineTrackerHandlers(shell) {
     return r;
   };
 
-  const handleAcceptHandover = async ({ handoverId, password, pendingItemsToRaise = [], checklistTemplate = null, checklistAnswers = null, stage = null, department = null, acceptTeamMembers = [], signatureSvg = null, holdReason = "" }) => {
+  const handleAcceptHandover = async ({ handoverId, password, pendingItemsToRaise = [], checklistTemplate = null, checklistAnswers = null, stage = null, department = null, acceptTeamMembers = [], signatureSvg = null, holdReason = "", onStarted = null }) => {   // onStarted: 2027-01-01 (owner 16:08) fast buttons
     if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const handover = handovers.find((h) => sameId(h.id, handoverId));
     if (!handover) return { success: false, error: "Handover not found" };
@@ -865,8 +865,7 @@ export function createMachineTrackerHandlers(shell) {
     if (!signatureSvg || !String(signatureSvg).includes("<svg")) {
       return { success: false, error: "A digital signature is required to accept a handover." };
     }
-    const sigRes = await getMySignature(currentUser.id);
-    const storedSigId = sigRes?.success && sigRes.signature ? sigRes.signature.id : null;
+    const storedSigId = await loadFast().then((f) => f.mtSigIdCache.get(currentUser.id), () => getMySignature(currentUser.id).then((r) => (r?.success && r.signature ? r.signature.id : null)));   // 2027-01-01 (owner 16:08): read once per user and kept (was getMySignature on every Accept); chunk not loadable → the old read
 
     // Step 2b (2026-11-02): find the machine BEFORE flipping the handover. A
     // tablet whose machine list is stale (slept through the realtime event,
@@ -906,6 +905,7 @@ export function createMachineTrackerHandlers(shell) {
     // Who received the machine: the selected employees, else the logged-in user.
     const acceptedByName = otherAcceptor ? (handover.acceptedByName || "another user") : ((acceptedByTeamSnapshot ? acceptedByTeamSnapshot.map((t) => t.name).join(", ") : "")
       || currentUser.fullName || currentUser.username || "");
+    const undoFast = !resumeAccept && typeof onStarted === "function" ? await loadFast().then((f) => f.startOptimisticAccept({ handover, machine, setHandovers, setMachineLog, onStarted, acceptedBy: currentUser.id, acceptedByName, signatureSvg, team: acceptedByTeamSnapshot }), () => null) : null;   // 2027-01-01 (owner 16:08): card accepted at once, sheet closes; put back if refused (chunk not loadable → the old waiting sheet)
     const accRes = resumeAccept
       ? { success: true, handover }
       : await handoverAccept(handoverId, {
@@ -916,7 +916,7 @@ export function createMachineTrackerHandlers(shell) {
           acceptedByName,
           acceptedInDepartment: handover.toDepartment,
         });
-    if (!accRes.success) return accRes;
+    if (!accRes.success) { if (undoFast) undoFast(); return accRes; }
 
     // Step 4: promote the machine (awaited + retried — see promoteAcceptedMachine).
     const newStage = handover.toDepartment;
@@ -987,11 +987,11 @@ export function createMachineTrackerHandlers(shell) {
     // (two rows → two jobs); each still has its own key for a resume.
     const faultRows = keyedPendingJobs(cleanPendingJobs(pendingItemsToRaise), "fault", { keepDuplicates: true });
     let raisedJobs = 0;
-    const saveAcceptExtras = async () => {
+    const saveAcceptExtras = async (together = !resumeAccept) => { const parts = []; const part = (fn) => { parts.push(together ? fn() : (parts.length ? parts[parts.length - 1] : Promise.resolve()).then(fn)); }; const each = (rows, fn) => part(() => (together ? Promise.all(rows.map(fn)) : rows.reduce((p, r) => p.then(() => fn(r)), Promise.resolve())));   // 2027-01-01 (owner 16:08): together = a first accept saves the same parts at the same time (a resume stays one by one)
       // Phase B — raise any pending items the receiver flagged.
-      for (const { key: jobKey, job } of faultRows) {
+      for (const { key: jobKey, job } of faultRows) { const one = async () => {
         const desc = job.description;
-        if (partDone(jobKey)) { raisedJobs += 1; continue; }
+        if (partDone(jobKey)) { raisedJobs += 1; return; }
         const pi = await createJobOnce(jobKey, {
           machineId: handover.machineId,
           raisedInHandoverId: handoverId,
@@ -1022,11 +1022,11 @@ export function createMachineTrackerHandlers(shell) {
           saveFailed("Pending item", pi.error);
           flashSaveError("Pending item not saved", `${handover.bomKey}${handover.serialNo ? ` · ${handover.serialNo}` : ""}: "${desc}" — ${pi.error || "unknown error"}. Raise it again from the machine card.`);
         }
-      }
+      }; if (together) parts.push(one()); else await one(); }
 
       // Migration 028 — snapshot the Before-Receive checklist response (if
       // the receiving dept has one configured for this BOM). Fire-and-forget.
-      if (checklistTemplate && Array.isArray(checklistAnswers) && checklistAnswers.length && !partDone("checklist")) {
+      part(async () => { if (checklistTemplate && Array.isArray(checklistAnswers) && checklistAnswers.length && !partDone("checklist")) {
         const snap = snapshotResponse({
           machineId: handover.machineId, handoverId,
           department: department || handover.toDepartment,
@@ -1051,15 +1051,15 @@ export function createMachineTrackerHandlers(shell) {
           saveFailed("Accept checklist", cr.error);
           flashSaveError("Checklist not saved", `${handover.bomKey}${handover.serialNo ? ` · ${handover.serialNo}` : ""}: the Before Receive checklist (${checklistTemplate.name || ""}) was not recorded — ${cr.error || "unknown error"}`);
         }
-      }
+      } });
 
       // 2026-10-30 — unticked After Acceptance checklist items (reason
       // mandatory) become pending jobs on the machine, owed by the sending
       // department whose work they check. Kind 'owed': the machine keeps moving
       // but cannot be Ready until they are completed.
       if (checklistTemplate && Array.isArray(checklistAnswers)) {
-        for (const { key: jobKey, job } of keyedPendingJobs(incompleteChecklistJobs(checklistAnswers, "After Acceptance"), "owed")) {
-          if (partDone(jobKey)) continue;
+        each(keyedPendingJobs(incompleteChecklistJobs(checklistAnswers, "After Acceptance"), "owed"), async ({ key: jobKey, job }) => {
+          if (partDone(jobKey)) return;
           const pi = await createJobOnce(jobKey, {
             machineId: handover.machineId, raisedInHandoverId: handoverId,
             raisedInDepartment: handover.toDepartment, assignedDepartment: handover.fromDepartment,
@@ -1077,11 +1077,11 @@ export function createMachineTrackerHandlers(shell) {
             saveFailed("Pending job", pi.error);
             flashSaveError("Pending job not saved", `${handover.bomKey}${handover.serialNo ? ` · ${handover.serialNo}` : ""}: "${job.description}" — ${pi.error || "unknown error"}. Raise it again from the machine card.`);
           }
-        }
+        });
       }
 
       // Phase B — compute + save a department rating snapshot for the sender's work.
-      if (partDone("rating")) return;
+      part(async () => { if (partDone("rating")) return;
       const openPendingItemsCount =
         (pendingHandoverItems.filter((p) => sameId(p.machineId, handover.machineId) && pendingItemIsOpen(p)).length)
         + faultRows.length;
@@ -1112,7 +1112,7 @@ export function createMachineTrackerHandlers(shell) {
         saveFailed("Department rating", ratingRes.error);
         flashSaveError("Department rating not saved", `${handover.fromDepartment} for ${handover.bomKey}${handover.serialNo ? ` · ${handover.serialNo}` : ""}: ${ratingRes.error || "unknown error"}`);
       }
-    };
+      }); await Promise.all(parts); };
 
     // 2026-12-06 (weak-wifi safety) — the receiver's pending jobs, checklist
     // and rating are saved even when the machine move failed (the hand-over

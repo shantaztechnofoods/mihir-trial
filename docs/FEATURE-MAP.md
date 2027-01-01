@@ -1065,6 +1065,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   A machine left pointing at a **cancelled** hand-over (the pull-back's machine update failed) is unlinked automatically by
   `repairCancelledHandoverLink` (run from App.jsx's stuck-repair effect next to the stuck-accept repair; audit `handover_cancel_unlinked`, 2026-12-07, finding 3).
 * **Release from rack** (`handleReleaseHandover` `handlers.js:1330`).
+* **Fast buttons — Accept and Finish & Transfer** (owner 2027-01-01 16:08): Confirm closes the sheet as soon as the handler has
+  passed every check and starts its first write (`onStarted` → `makeFastSheet`); Accept (not Ready) shows the machine accepted on
+  the card at once (`startOptimisticAccept`, put back by the handler if the save is refused); the save runs on behind a small
+  "Saving…" pill (`MtSavingPill`); a failure shows a red message with **Try again** that reopens the sheet with the kept draft
+  (`fastAcceptAnswer`, `fastFinishAnswer`; Finish keeps the same send key). The stored signature id is read once per user
+  (`mtSigIdCache`), a first send / first accept saves its follow-up rows together (`runPendingSaves` with `together`), and the
+  Take from rack chunk and `fastSave.js` (own chunk) are prefetched on idle. Accept into Ready and a resume ("Accept again") keep the old waiting sheet. Same rows, rules, audit.
 * **Take from rack — receiving department** (owner 2027-01-01 09:43 + 09:51, migration 119): any login of the hand-over's
   `toDepartment` (normally Mechanical — staff and heads, `users.departments` + Accept machine) sees a big **Take from rack** button on
   its "On the rack for you" card (`data-dept-take`, `DeptTakeButton`) and, when it also sees the Rack View, on the assembled crate
