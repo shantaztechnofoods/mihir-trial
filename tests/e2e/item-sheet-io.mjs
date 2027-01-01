@@ -1,4 +1,5 @@
 // Item Master Nickname + Admin "Export sheet" / "Import sheet" (owner 2027-01-01 15:16–15:37). LOCAL TEST DATA ONLY.
+// Since owner 2027-01-01 18:08–18:11 they are the ONE "Export" and ONE "Import" in the header.
 // Real-like rounds: (1) fresh start — 5000 nicknames + stock from xlsx (timed), (2) export chosen columns with data,
 // edit Minimum Stock in the file and re-import (only that column changes), (3) blank template, (4) duplicates + bad
 // values fixed inline / skipped + problem rows download, (5) stale-file warning, (6) undo, (7) non-admin sees no buttons,
@@ -29,21 +30,28 @@ const readDownload = async (dl) => XLSX.read(readFileSync(await dl.path()), { ty
 const aoaOf = (wb, i = 0) => XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[i]], { header: 1, defval: "" });
 const toXlsx = (aoa, extra) => { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), "Items"); if (extra) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(extra), "_erp_export"); return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }); };
 
-async function importFile(p, file, { name, expect } = {}) {
-  await p.getByRole("button", { name: "Import sheet", exact: true }).click(); await settle(p, 800);
+async function importFile(p, file, { name, expect, viaChange = false } = {}) {
+  await p.getByRole("button", { name: "Import", exact: true }).click(); await settle(p, 800);
   const t0 = Date.now();
   await p.locator('[data-testid="item-import-file"]').setInputFiles(typeof file === "string" ? file : { name, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: file });
   await p.locator('[data-testid="item-import-mapping"]').waitFor({ timeout: 20000 });
   const parseMs = Date.now() - t0;
-  const mapping = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="item-import-map-"]')].map((s) => s.value));
-  await p.locator('[data-testid="item-import-confirm-map"]').check();
+  // compact check first ("Columns look right?"); "Change" opens the full editor where the checkbox confirms
+  const mapText = (await p.locator('[data-testid="item-import-map-summary"]').innerText().catch(() => "")).replace(/\s+/g, " ");
+  let mapping = [];
+  if (!viaChange && !globalThis.__mapShot) { globalThis.__mapShot = 1; await p.screenshot({ path: `${shots}/item-import-columns-check-1366.png` }); }
+  if (viaChange) {
+    await p.locator('[data-testid="item-import-change-map"]').click(); await settle(p, 200);
+    mapping = await p.evaluate(() => [...document.querySelectorAll('select[data-testid^="item-import-map-"]')].map((s) => s.value));
+    await p.locator('[data-testid="item-import-confirm-map"]').check();
+  }
   const t1 = Date.now();
-  await p.locator('[data-testid="item-import-to-preview"]').click();
+  await p.locator(viaChange ? '[data-testid="item-import-to-preview"]' : '[data-testid="item-import-map-yes"]').click();
   await p.locator('[data-testid="item-import-summary"]').waitFor({ timeout: 20000 });
   const previewMs = Date.now() - t1;
   const summary = await p.locator('[data-testid="item-import-summary"]').innerText();
   if (expect) ok(`${expect.label}: preview ${expect.text}`, summary.replace(/\s+/g, " ").includes(expect.text), summary.replace(/\s+/g, " "));
-  return { parseMs, previewMs, summary, mapping };
+  return { parseMs, previewMs, summary, mapping, mapText };
 }
 async function apply(p) {
   const t0 = Date.now();
@@ -58,15 +66,33 @@ p.on("dialog", (d) => d.accept());
 await loginAdmin(p);
 await openIM(p);
 
-// ── admin sees the new buttons; old Export / Import Items still there ──
-ok("admin sees Export sheet + Import sheet", await p.getByRole("button", { name: "Export sheet", exact: true }).count() === 1 && await p.getByRole("button", { name: "Import sheet", exact: true }).count() === 1);
-ok("old Export and Import Items buttons are unchanged", await p.getByRole("button", { name: /^Export$/ }).count() >= 1 && await p.getByRole("button", { name: /Import Items/ }).count() === 1);
+// ── ONE Export + ONE Import (owner 2027-01-01 18:08–18:11) ──
+await p.screenshot({ path: `${shots}/item-header-one-io-1366.png`, clip: { x: 0, y: 0, width: 1366, height: 120 } });
+ok("admin header: exactly one Export and one Import", await p.getByRole("button", { name: "Export", exact: true }).count() === 1 && await p.getByRole("button", { name: "Import", exact: true }).count() === 1);
+ok("admin header: no Export sheet / Import sheet / Import Items buttons", await p.getByRole("button", { name: /^(Export sheet|Import sheet|Import Items)$/ }).count() === 0);
+// old Import Items stays reachable inside Import as "Old format import"
+await p.getByRole("button", { name: "Import", exact: true }).click(); await settle(p, 800);
+await p.screenshot({ path: `${shots}/item-import-file-1366.png` });
+await p.locator('[data-testid="item-import-old-format"]').click(); await settle(p, 600);
+ok("Old format import opens the old Import Items dialog", await p.getByText("Import Items", { exact: true }).count() >= 1);
+await closeDialog(p);
+// Export dialog: 4 presets first, custom folded
+await p.getByRole("button", { name: "Export", exact: true }).click(); await settle(p, 600);
+ok("export presets: Stock, Minimum stock, Full item list, Blank template", (await p.locator('[data-testid="item-export-dialog"] .isio-preset-title').allInnerTexts()).join("|") === "Stock|Minimum stock|Full item list|Blank template");
+ok("export: one primary Download Excel", (await p.locator('[data-testid="item-export-run"]').innerText()) === "Download Excel");
+await p.screenshot({ path: `${shots}/item-export-presets-1366.png` });
+// Full item list = the old Export file (same columns, item-master-<date>.xlsx)
+await p.locator('[data-testid="item-export-preset-full"]').click();
+const dlF = p.waitForEvent("download");
+await p.locator('[data-testid="item-export-run"]').click();
+const dF = await dlF; const fl = aoaOf(await readDownload(dF));
+ok("Full item list = old Export columns + file name", fl[0].join(",") === "Code,Name,Category,Unit,Stock,Min,Rate ₹,Status,Critical,Vendor,Location" && /^item-master-\d{4}-\d{2}-\d{2}\.xlsx$/.test(dF.suggestedFilename()), `${fl[0].join(",")} ${dF.suggestedFilename()}`);
+await settle(p, 300);
 
 // ── (1) fresh start: 5000 nicknames + stock ──
 await longTasks(p);
-const r1 = await importFile(p, new URL("start_5000.xlsx", FX).pathname, { expect: { label: "start_5000.xlsx", text: "New: 5000 Update: 0 Errors: 0" } });
-const mapSel = r1.mapping;
-ok("mapping auto-suggested Nick Name → Nickname, Stock Qty → Stock", mapSel[0] === "nickname" && mapSel[1] === "stock", mapSel.join(","));
+const r1 = await importFile(p, new URL("start_5000.xlsx", FX).pathname, { expect: { label: "start_5000.xlsx", text: "5000 new · 0 will change · 0 need fixing" } });
+ok("compact check shows Nick Name → Nickname, Stock Qty → Stock", r1.mapText.includes("Nick Name → Nickname") && r1.mapText.includes("Stock Qty → Stock"), r1.mapText);
 ok("virtualized preview renders only a window of rows", await p.locator('[data-testid="item-import-rows"] [data-row]').count() < 40);
 await p.screenshot({ path: `${shots}/item-sheet-preview-5000-1366.png` });
 const a1 = await apply(p);
@@ -84,7 +110,8 @@ console.log(`[timing] 5000 rows round 1 (xlsx): read+map ${r1.parseMs} ms · pre
 await closeDialog(p);
 
 // ── (2) export with data (Nickname, Stock, Minimum Stock), edit min stock for 10 rows, re-import ──
-await p.getByRole("button", { name: "Export sheet", exact: true }).click(); await settle(p, 600);
+await p.getByRole("button", { name: "Export", exact: true }).click(); await settle(p, 600);
+await p.locator('[data-testid="item-export-custom"]').click(); await settle(p, 200);
 ok("export dialog: Nickname is ticked and locked", await p.locator('[data-testid="item-export-dialog"] input[type=checkbox]').first().isDisabled());
 const dlP = p.waitForEvent("download");
 await p.locator('[data-testid="item-export-run"]').click();
@@ -96,9 +123,10 @@ ok("export: hidden _erp_export meta sheet", wb.SheetNames.includes("_erp_export"
 const minCol = exp[0].indexOf("Minimum Stock"), stockCol = exp[0].indexOf("Stock");
 const edited = exp.map((r, i) => (i >= 1 && i <= 10 ? r.map((c, j) => (j === minCol ? 77 : c)) : r));
 const before = new Map((await allItems(p)).map((i) => [i.code, i]));
-const r2 = await importFile(p, toXlsx(edited, aoaOf(wb, 1)), { name: "min-edit.xlsx", expect: { label: "min stock re-import (old item without nickname = 1 error)", text: "New: 0 Update: 10 Errors: 1" } });
+const r2 = await importFile(p, toXlsx(edited, aoaOf(wb, 1)), { name: "min-edit.xlsx", expect: { label: "min stock re-import (old item without nickname = 1 error)", text: "0 new · 10 will change · 1 need fixing" }, viaChange: true });
+ok("Change opened the full mapping editor (Nickname + Minimum Stock mapped)", r2.mapping.includes("nickname") && r2.mapping.includes("min"), r2.mapping.join(","));
 await p.locator('[data-testid="item-import-skip-errors"]').click(); await settle(p, 300);
-ok("Skip all error rows → Errors: 0", (await p.locator('[data-testid="item-import-summary"]').innerText()).replace(/\s+/g, " ").includes("Errors: 0"));
+ok("Skip all → 0 need fixing", (await p.locator('[data-testid="item-import-summary"]').innerText()).replace(/\s+/g, " ").includes("0 need fixing"));
 const a2 = await apply(p);
 items = await allItems(p);
 const changed = items.filter((i) => before.get(i.code) && (before.get(i.code).min !== i.min));
@@ -115,43 +143,45 @@ ok("audit: item_import_undone", ((await ls(p, "erp_audit")) || []).some((a) => a
 await closeDialog(p);
 
 // ── (3) blank template ──
-await p.getByRole("button", { name: "Export sheet", exact: true }).click(); await settle(p, 600);
-await p.getByText("Blank template (headers only)").click();
-await p.getByText("Minimum Stock", { exact: false }).first().click();   // untick min (default set) → still valid
+await p.getByRole("button", { name: "Export", exact: true }).click(); await settle(p, 600);
+await p.locator('[data-testid="item-export-preset-blank"]').click();
 const dl3 = p.waitForEvent("download");
 await p.locator('[data-testid="item-export-run"]').click();
 const tpl = aoaOf(await readDownload(await dl3));
 ok("blank template: headers only, Nickname first", tpl.length === 1 && tpl[0][0] === "Nickname", JSON.stringify(tpl));
 // saved template
-await p.getByRole("button", { name: "Export sheet", exact: true }).click(); await settle(p, 600);
+await p.getByRole("button", { name: "Export", exact: true }).click(); await settle(p, 600);
+await p.locator('[data-testid="item-export-custom"]').click(); await settle(p, 200);
 await p.getByLabel("Template name").fill("Min stock sheet");
 await p.getByRole("button", { name: "Save template" }).click();
-ok("saved template chip appears", await p.getByRole("button", { name: "Min stock sheet", exact: true }).count() === 1);
+ok("saved template shows as a choice", await p.getByRole("radio", { name: /^Min stock sheet/ }).count() === 1);
 await closeDialog(p);
 
 // ── (4) duplicates + bad values: fixed inline / skipped ──
-const r4 = await importFile(p, new URL("errors_mix.xlsx", FX).pathname, { expect: { label: "errors_mix.xlsx", text: "Update: 25 Errors: 18" } });
+const r4 = await importFile(p, new URL("errors_mix.xlsx", FX).pathname, { expect: { label: "errors_mix.xlsx", text: "25 will change · 18 need fixing" } });
+ok("problem rows pinned on top", (await p.locator('[data-testid="item-import-rows"] [data-row]').first().getAttribute("class")).includes("is-error"));
+await p.screenshot({ path: `${shots}/item-import-preview-problems-1366.png` });
 ok("Apply is disabled while errors remain", await p.locator('[data-testid="item-import-apply"]').isDisabled());
 const dl4 = p.waitForEvent("download");
 await p.locator('[data-testid="item-import-download-errors"]').click();
 const prob = aoaOf(await readDownload(await dl4));
 ok("problem rows download has Row + Problem columns", prob[0][0] === "Row" && prob[0].at(-1) === "Problem" && prob.length > 18, String(prob.length));
-await p.getByRole("tab", { name: /^Errors/ }).click(); await settle(p, 300);
+await p.locator('[data-testid="item-import-show"]').selectOption("error"); await settle(p, 300);
 // fix row 88 ("10 pcs") inline
-await p.locator('[data-row="88"]').getByRole("button", { name: "Edit" }).click();
+await p.locator('[data-row="88"]').getByRole("button", { name: "Fix", exact: true }).click();
 await p.locator('[data-testid="item-import-edit-stock"]').fill("10");
 await p.locator('[data-testid="item-import-edit-save"]').click(); await settle(p, 300);
 let sum = (await p.locator('[data-testid="item-import-summary"]').innerText()).replace(/\s+/g, " ");
-ok("inline edit fixed one error without re-reading the file", sum.includes("Errors: 17"), sum);
+ok("inline fix fixed one row without re-reading the file", sum.includes("17 need fixing"), sum);
 for (let k = 0; k < 3; k++) {   // skip three one by one, then the rest with Skip all error rows
-  await p.locator('[data-testid="item-import-rows"] [data-row]').first().getByRole("button", { name: "Skip row" }).click(); await settle(p, 150);
+  await p.locator('[data-testid="item-import-rows"] [data-row]').first().getByRole("button", { name: "Skip", exact: true }).click(); await settle(p, 150);
 }
 await p.locator('[data-testid="item-import-skip-errors"]').click(); await settle(p, 300);
 sum = (await p.locator('[data-testid="item-import-summary"]').innerText()).replace(/\s+/g, " ");
 // skipping one row of a duplicate pair makes its partner valid, so fewer than 17 rows end up skipped
-ok("every remaining error skipped or resolved → Errors: 0", sum.includes("Errors: 0") && /Skipped: 1[0-7]/.test(sum), sum);
-const newN = Number(sum.match(/New: (\d+)/)[1]);
-await p.getByRole("tab", { name: /^Warnings/ }).click(); await settle(p, 300);
+ok("every remaining error skipped or resolved → 0 need fixing", sum.includes("0 need fixing") && /\b1[0-7] skipped/.test(sum), sum);
+const newN = Number(sum.match(/^(\d+) new/)[1]);
+await p.locator('[data-testid="item-import-show"]').selectOption("warning"); await settle(p, 300);
 ok("near-duplicates shown in yellow (warnings tab has rows)", await p.locator('[data-testid="item-import-rows"] .has-warn').count() > 0);
 ok("Apply enabled after fixing / skipping", !(await p.locator('[data-testid="item-import-apply"]').isDisabled()));
 const a4 = await apply(p);
@@ -160,7 +190,8 @@ ok("fixed row 88 imported with stock 10", (await allItems(p)).find((i) => i.nick
 await closeDialog(p);
 
 // ── (5) stale-file warning: export, stock changes in the ERP, re-import the old file ──
-await p.getByRole("button", { name: "Export sheet", exact: true }).click(); await settle(p, 600);
+await p.getByRole("button", { name: "Export", exact: true }).click(); await settle(p, 600);
+await p.locator('[data-testid="item-export-preset-stock"]').click();
 const dl5 = p.waitForEvent("download");
 await p.locator('[data-testid="item-export-run"]').click();
 const wb5 = await readDownload(await dl5);
@@ -174,10 +205,11 @@ ok("stale-file warning shown for the row whose stock moved after export", await 
 await closeDialog(p);
 
 // ── (8) second full round: CSV + header-offset xlsx of the same 5000 → all No change ──
-const r8 = await importFile(p, new URL("start_5000_headeroffset.xlsx", FX).pathname, { expect: { label: "header on row 4", text: "Errors: 0" } });
+const r8 = await importFile(p, new URL("start_5000_headeroffset.xlsx", FX).pathname, { expect: { label: "header on row 4", text: "0 need fixing" } });
 ok("header row 4 detected", await p.locator('[data-testid="item-import-summary"]').count() === 1);
 await closeDialog(p);
-const r9 = await importFile(p, new URL("start_5000.csv", FX).pathname, { expect: { label: "start_5000.csv", text: "New: 0" } });
+const r9 = await importFile(p, new URL("start_5000.csv", FX).pathname);
+ok("start_5000.csv: preview 0 new", r9.summary.replace(/\s+/g, " ").startsWith("0 new ·"), r9.summary);
 console.log(`[timing] 5000-row CSV round 2: read+map ${r9.parseMs} ms · preview ${r9.previewMs} ms; header-offset: read+map ${r8.parseMs} ms · preview ${r8.previewMs} ms`);
 await closeDialog(p);
 
@@ -204,7 +236,7 @@ await p.evaluate(() => document.documentElement.removeAttribute("data-theme"));
 
 // phone width: dialog fits, no side scroll
 await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 600);
-await p.getByRole("button", { name: "Import sheet", exact: true }).click().catch(() => {});
+await p.getByRole("button", { name: "Import", exact: true }).click().catch(() => {});
 await settle(p, 600);
 ok("390px: import dialog has no side scroll", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 await p.screenshot({ path: `${shots}/item-sheet-import-390.png` });
@@ -213,12 +245,20 @@ await closeDialog(p);
 ok("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
 await b.close();
 
-// ── (7) non-admin: no Export sheet / Import sheet ──
+// ── (7) non-admin: buyer keeps the old one-tap Export (no Import); store login gets neither ──
 for (const [u, pw] of [["buyer", "buyer123"], ["store", "store123"]]) {
   const s = await launch(seed, { width: 1366, height: 900 });
   await login(s.p, u, pw); await settle(s.p, 1500);
   await s.p.locator("button, a").filter({ hasText: /^Item Master/ }).first().click().catch(() => {}); await settle(s.p, 1200);
-  ok(`${u}: no Export sheet / Import sheet buttons`, await s.p.getByRole("button", { name: "Export sheet", exact: true }).count() === 0 && await s.p.getByRole("button", { name: "Import sheet", exact: true }).count() === 0);
+  ok(`${u}: no Export sheet / Import sheet / Import Items / Import buttons`, await s.p.getByRole("button", { name: /^(Export sheet|Import sheet|Import Items|Import)$/ }).count() === 0);
+  const nExp = await s.p.getByRole("button", { name: "Export", exact: true }).count();
+  if (u === "buyer") {
+    ok("buyer: one Export", nExp === 1);
+    const dlB = s.p.waitForEvent("download", { timeout: 15000 });
+    await s.p.getByRole("button", { name: "Export", exact: true }).click();
+    const d = await dlB;
+    ok("buyer: Export is the old one-tap download (no dialog)", /^item-master-/.test(d.suggestedFilename()) && await s.p.locator('[data-testid="item-export-dialog"]').count() === 0, d.suggestedFilename());
+  } else ok("store login: no Export", nExp === 0);
   await s.b.close();
 }
 done({ close: async () => {} });

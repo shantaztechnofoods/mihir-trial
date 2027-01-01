@@ -500,3 +500,31 @@ export function errorRowsAoa(headers, plan) {
 export function isItemSheetAdmin(user) {
   return isAdminUser(user);
 }
+
+// ─── ONE Export / ONE Import (owner 2027-01-01 18:08–18:11: "ek import or ek export") ─────────────────────────
+// Compact mapping check: [{ file: "Nick Name", field: "Nickname" }, …] plus how many columns are ignored.
+export function mappingSummary(headers, mapping) {
+  const pairs = [];
+  let ignored = 0;
+  (headers || []).forEach((h, i) => {
+    const key = mapping?.[i];
+    if (key && FIELD_BY_KEY[key]) pairs.push({ col: i, file: String(h || `Column ${i + 1}`), field: FIELD_BY_KEY[key].label });
+    else ignored++;
+  });
+  return { pairs, ignored };
+}
+
+// Plain summary line for the preview: "150 new · 20 will change · 3 need fixing" (+ skipped / no change when any).
+export function importSummaryLine(counts = {}) {
+  const parts = [`${counts.new || 0} new`, `${counts.update || 0} will change`, `${counts.error || 0} need fixing`];
+  if (counts.warning) parts.push(`${counts.warning} to check`);
+  if (counts.nochange) parts.push(`${counts.nochange} no change`);
+  if (counts.skipped) parts.push(`${counts.skipped} skipped`);
+  return parts.join(" · ");
+}
+
+// Problem rows first: errors, then rows with a warning, then the rest; skipped rows last. Stable inside each group.
+export function pinProblemRows(rows) {
+  const rank = (r) => (r.status === "skipped" ? 3 : r.status === "error" ? 0 : r.warnings?.length ? 1 : 2);
+  return (rows || []).map((r, i) => [rank(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+}

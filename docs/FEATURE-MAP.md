@@ -366,9 +366,25 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   compare-and-set on stock, item_history + stock_movements "Opening stock" / "Stock correction (import)", audit `stock_import_correction`
   + `item_import_applied`); local mode `applyPlanLocal`. **Undo import** within 24 hours (`handleUndoItemImport`, `item_import_undo`):
   restores every previous value exactly, archives (never deletes) items the import created, refuses and changes nothing when an item
-  changed after the import; audit `item_import_undone`. Recent imports list: `handleListItemImports`. The old **Export** and
-  **Import Items** buttons are unchanged. Search also matches the nickname; the item popup shows it. Tests: `tests/itemSheetIO.test.mjs`,
+  changed after the import; audit `item_import_undone`. Recent imports list: `handleListItemImports`. Since 18:11 the old **Export** and
+  **Import Items** are folded into the one Export / Import (next entry). Search also matches the nickname; the item popup shows it. Tests: `tests/itemSheetIO.test.mjs`,
   `tests/db/122_item_nickname_import_tests.sql`, `tests/e2e/item-sheet-io.mjs`.
+* **ONE Export + ONE Import in the Item Master header** (2027-01-01, owner 18:08 "complicated lag raha he thoda", 18:11 "2 imprt ke
+  button or 2 export ke kam hi nai he na ek import or ek export vese hi hona chahie na"): the header shows exactly one **Export** and one
+  **Import** (`InventoryPage.jsx`), same gates as before. **Export** (`itemMasterTransferAllowed`): Super Admin / Admin open the Export
+  dialog (`ItemSheetExportDialog`): preset choices **Stock**, **Minimum stock**, **Full item list** (= the old Export file, unchanged:
+  same columns, table rows, `item-master-<date>.xlsx`; `fullItemListRows`), **Blank template**, saved templates, and a folded
+  **Choose columns** (custom columns, data or blank, Save template = the former Export sheet); one primary **Download Excel**; "Only the N
+  items shown in the table" when filtered. Every other login (e.g. Purchase Manager) keeps the old one-tap Export unchanged.
+  **Import** (`itemSheetAllowed` or `inventory.add` + `itemMasterTransferAllowed`): Admin opens the sheet import (`ItemSheetImportWizard`):
+  choose file → header row + mapping auto-detected → ONE compact check **Columns look right?** (file column → ERP field) with **Yes,
+  continue** (counts as the admin's mapping confirmation) or **Change** (full mapping editor with header row, Match by and **I have
+  checked this mapping**) → **Check and save**: plain line "150 new · 20 will change · 3 need fixing", problem rows pinned on top with
+  inline **Fix** / **Skip**, Show filter, one primary **Save N changes**; Undo stays. **Old format import** link in the Import dialog
+  opens the old **Import Items** (`ItemImportModal`, `handleBulkAddItems`) unchanged; a non-admin login with item add opens Import
+  Items directly. Helpers: `EXPORT_PRESETS`, `exportPresetsFor`, `mappingSummary`, `importSummaryLine`, `pinProblemRows`
+  (`itemSheetIO.js`). Tests: `tests/itemOneImportExport.test.mjs`, `tests/storeNoItemExport.test.mjs`, `tests/e2e/item-sheet-io.mjs`,
+  `tests/e2e/store-audit.mjs`, `tests/e2e/role-visibility.mjs` (`items.import` now matches "Import").
 * **Metric cards** `:772-790`: Total SKUs, **Critical**, **Low Stock**, Safe, **Idle stock**.
 * **Idle stock** (show-only, never blocks anything; owner approved 5 Dec 2026): an item with stock > 0 and **no inward or outward
   movement for 90+ days** (never moved → counted from its created date, `items.created_at`). Rule in `utils/idleStock.js`
@@ -2049,5 +2065,5 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `WhatsAppPage` | `src/modules/whatsapp/WhatsAppPage.jsx:25` |
 
 * **Item Master — no Export / Import for a store login** (2027-01-01, owner 09:57 "स्टोर वाले से ऑथोरिटी ले लो कि वो इंपोर्ट एक्सपोर्ट नहीं कर सकता है"):
-  `src/modules/item-master/itemMasterAccess.js` `itemMasterTransferAllowed(canDo)` hides the Export and Import Items buttons for a
+  `src/modules/item-master/itemMasterAccess.js` `itemMasterTransferAllowed(canDo)` hides the Export and Import (formerly Import Items) buttons for a
   login that issues BOMs but cannot approve purchases or add items. Every other login keeps them. Test: `tests/storeNoItemExport.test.mjs`.
