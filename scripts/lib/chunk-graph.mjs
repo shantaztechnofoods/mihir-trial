@@ -32,7 +32,9 @@ export function staticClosure(files, root) {
   return seen;
 }
 
-export const MT_CHUNK_MARKER = "data-report-doc-print";            // MachinePage.jsx (Reports sheet Print)
+// 2027-01-01: was "data-report-doc-print" — the report viewer moved to its own lazy chunk (MtRareSheets.jsx), so the
+// marker is now the Reports chooser's machine picker, which stays in MachinePage.jsx (the Machine Tracker page chunk).
+export const MT_CHUNK_MARKER = "data-report-machine-pick";         // MachinePage.jsx (Reports chooser machine picker)
 export const MT_REPORT_MARKERS = [
   "Machine production report · Company full report",               // reports/AtoZMachineReport.jsx
   "Pick a machine to see its customer report.",                    // reports/MachineReports.jsx

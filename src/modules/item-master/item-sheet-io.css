@@ -119,3 +119,17 @@
 :root[data-theme="dark"] .isio-msg { color: #FCD34D; }
 :root[data-theme="dark"] .isio-prow.is-error .isio-msg { color: #FCA5A5; }
 :root[data-theme="dark"] .isio-editor { background: rgba(127,155,255,0.06); border-color: rgba(127,155,255,0.3); }
+
+/* ONE Export / ONE Import (owner 2027-01-01 18:08–18:11): presets, compact column check, plain summary line. */
+.isio-pairs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid #e2e8f0; border-radius: 12px; }
+.isio-pair { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; font-size: 14px; }
+.isio-pair + .isio-pair { border-top: 1px solid #f1f5f9; }
+.isio-arrow { color: #64748b; text-align: center; }
+.isio-sumline { font-size: 16px; font-weight: 800; color: #0f172a; }
+.isio-warnbox { font-size: 13px; color: #92400e; padding: 10px 14px; border-radius: 10px; background: rgba(234,179,8,0.12); border: 1px solid rgba(234,179,8,0.3); }
+.isio-between { justify-content: space-between; }
+.isio-inline { flex-direction: row; align-items: center; gap: 8px; }
+:root[data-theme="dark"] .isio-pair + .isio-pair { border-color: #1B3236; }
+:root[data-theme="dark"] .isio-arrow { color: #AFC3C6; }
+:root[data-theme="dark"] .isio-sumline { color: #E7F0F1; }
+:root[data-theme="dark"] .isio-warnbox { color: #FCD34D; background: rgba(234,179,8,0.12); border-color: rgba(234,179,8,0.35); }

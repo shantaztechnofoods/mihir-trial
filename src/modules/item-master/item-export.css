@@ -1,0 +1,20 @@
+/* Item Master ONE Export dialog (owner 2027-01-01 18:08–18:11): preset choices + folded "Choose columns".
+   Base dialog styles live in item-sheet-io.css (loaded with ItemSheetIO.jsx). Text >= 12px, taps >= 44px. */
+.isio-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.isio-preset { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 64px; padding: 12px 14px; text-align: left; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; color: #0f172a; }
+.isio-preset:hover { border-color: #94a3b8; }
+.isio-preset.is-on { border: 2px solid #2640B0; padding: 11px 13px; background: rgba(46,80,214,0.06); }
+.isio-preset:focus-visible, .isio-preset-main:focus-visible, .isio-more-sum:focus-visible { outline: 2px solid #2640B0; outline-offset: 2px; }
+.isio-preset-tpl { flex-direction: row; align-items: stretch; padding: 0; }
+.isio-preset-tpl.is-on { padding: 0; }
+.isio-preset-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 0 12px 14px; text-align: left; }
+.isio-preset-title { font-size: 14px; font-weight: 800; }
+.isio-preset-hint { font-size: 12px; color: #475569; }
+.isio-more { border: 1px solid #e2e8f0; border-radius: 12px; }
+.isio-more-sum { min-height: 44px; display: flex; align-items: center; padding: 0 14px; font-size: 13px; font-weight: 700; color: #2640B0; cursor: pointer; }
+.isio-more-body { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+:root[data-theme="dark"] .isio-preset { background: #132629; border-color: #335057; color: #E7F0F1; }
+:root[data-theme="dark"] .isio-preset.is-on { border-color: #7F9BFF; background: rgba(127,155,255,0.12); }
+:root[data-theme="dark"] .isio-preset-hint { color: #AFC3C6; }
+:root[data-theme="dark"] .isio-more, :root[data-theme="dark"] .isio-pairs { border-color: #1B3236; }
+:root[data-theme="dark"] .isio-more-sum { color: #9DB2FF; }

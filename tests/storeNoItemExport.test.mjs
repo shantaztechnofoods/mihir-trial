@@ -18,3 +18,17 @@ test("Item Master Export and Import buttons are gated by itemMasterTransferAllow
   assert.match(src, /\{itemMasterTransferAllowed\(canDo\) && <Btn[^]*?Export<\/Btn>\}/);
   assert.match(src, /canDo\("inventory","add"\) && itemMasterTransferAllowed\(canDo\)/);
 });
+// owner 2027-01-01 18:08–18:11: ONE Export + ONE Import; the store login still gets neither.
+test("one Export and one Import button in the Item Master header, same gates", () => {
+  const src = readFileSync(new URL("../src/modules/item-master/InventoryPage.jsx", import.meta.url), "utf8");
+  const top = src.slice(src.indexOf("<Topbar title=\"Item Master\""), src.indexOf("</Topbar>"));
+  assert.equal((top.match(/>Export<\/Btn>/g) || []).length, 1);
+  assert.equal((top.match(/"Import"\}/g) || []).length, 1);
+  assert.doesNotMatch(top, />Export sheet<|>Import sheet<|"Import Items"\}/);
+  assert.match(top, /\{\(itemSheetAllowed \|\| \(canDo\("inventory","add"\) && itemMasterTransferAllowed\(canDo\)\)\) && \(/);
+  // non-admins keep the old one-tap export; admins open the Export dialog
+  assert.match(top, /if \(itemSheetAllowed\) \{ setSheetDialog\("export"\); return; \}/);
+  // old Import Items stays reachable: direct for non-admins, "Old format import" for admins
+  assert.match(top, /itemSheetAllowed \? setSheetDialog\("import"\) : setShowImport\(true\)/);
+  assert.match(src, /onOldImport=\{canDo\("inventory","add"\) && itemMasterTransferAllowed\(canDo\) \? \(\) => \{ setSheetDialog\(null\); setShowImport\(true\); \} : null\}/);
+});

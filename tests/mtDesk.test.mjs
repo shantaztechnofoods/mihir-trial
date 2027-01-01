@@ -77,7 +77,7 @@ test("wiring: on-demand chunks, props only added, bottom Dispatched section kept
   const page = src("MachinePage.jsx");
   assert.match(page, /\}\} ph=\{isProdHead\} all=\{machineLog\} \/>/);
   assert.match(page, /breakdown: mtNavBreakdown, all: machineLog \}/);
-  assert.match(page, /<IssueDetail issue=\{issuePopup\}/);
+  assert.match(page, /<IssueDetailSheet issuePopup=\{issuePopup\}[^>]*users=\{allUsers\}/);
   assert.match(page, /!staffMode && mtTab === "production" && <DispatchPanel/, "the bottom Dispatched section stays");
   assert.match(src("mtFlowLazy.jsx"), /import\("\.\/MtDesk\.jsx"\)/);
   assert.match(src("AdminPreview.jsx"), /style=\{\{ height: 60 \}\}/, "the desk bar's 60 px is held while it loads (no layout shift)");
@@ -85,9 +85,8 @@ test("wiring: on-demand chunks, props only added, bottom Dispatched section kept
   assert.match(readFileSync(new URL("../src/modules/machine-tracker/mtDesk.css", import.meta.url), "utf8"), /\.dsk-bar \{[^}]*height: 48px; margin-top: 12px;/);
   assert.match(src("MtNavSummary.jsx"), /import\("\.\/NavDispatched\.jsx"\)/);
   assert.match(src("NavDispatched.jsx"), /data-summary-card="dispatched"/);
-  assert.match(src("mtFlowLazy.jsx"), /import\("\.\/IssueDetailPopup\.jsx"\)/);
-  assert.match(src("IssueDetailPopup.jsx"), /Issue Detail/);
-  assert.match(src("IssueDetailPopup.jsx"), /Raised by:/);
+  assert.match(src("MtRareSheets.jsx"), /Issue Detail/);
+  assert.match(src("MtRareSheets.jsx"), /Raised by:/);
   assert.match(src("DispatchControls.jsx"), /addEventListener\("mt-open-dispatched"/);
   assert.match(src("MachineJobsSheet.jsx"), /data-sheet-who/);
   assert.match(src("CalledInSheet.jsx"), /data-sheet-called-who/);

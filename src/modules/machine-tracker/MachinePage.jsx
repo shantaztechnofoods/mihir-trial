@@ -39,7 +39,7 @@ import { StaffEmpty } from "./StaffEmpty.jsx";
 import { MtLoadingCards } from "./MtLoadingCards.jsx"; import { pushBanner, shiftBanner } from "./bannerQueue.js";   // 2026-12-24 (owner 15:40, MT bugs B fixes 1 + 5)
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
 import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone, owedPartLines } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
-import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
+import { canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { IssueDetailSheet, MachineReportSheet, ReportDocSheet, DeleteMachineSheet, PullBackSheet, RackSendUndoSheet, SenderUndoSheet } from "./mtRareSheetsLazy.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
 import { TrialCertificateModal, TrialCertificatePrintModal } from "./lazyTrialCert.jsx";   // 2026-12-18: loads on demand (MT size budget) — same names, same props
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
 import { fmtDate, svgDataUri } from "../../shared/format.js";
@@ -105,8 +105,8 @@ import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLaz
 import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
 import { useDeptTake, takeAcceptTitle, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
-import { IssueDetail } from "./mtFlowLazy.jsx";   // 2027-01-01 (owner 18:39): the Issue Detail popup, own chunk, + who raised / completed
 import { isStorePartSerialEditor } from "./storePartSerials.js";
+import { makeFastSheet, loadFast, prefetchOnIdle } from "./fastCore.js"; import { MtSavingPill } from "./MtSavingPill.jsx";   // 2027-01-01 (owner 16:08): fast buttons — the sheet closes on Confirm, the save runs on behind a small "Saving…" pill
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -718,6 +718,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!finishModal.sendKey) setFinishModal((prev) => prev ? { ...prev, sendKey } : prev);
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
+    const fast = makeFastSheet({ key: `finish:${machine.id}`, label: `Sending ${machine.bomKey}…`, close: () => { draftOutcomeRef.current.finish.failed = true; setFinishModal(null); setTransferBusy(false); afterPaint(() => focusMachineCard(machine.id)); } });   // 2027-01-01 (owner 16:08): closes when the handler passed its checks (draft kept until it answers)
     setTransferBusy(true);
     try {
       await painted;   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
@@ -741,8 +742,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeName: transferrerName,
         mainEmployeeSignatureSvg: null,   // Transfer needs no signature (Accept still does)
         actingMainEmployeeId: null,
-        sendKey,
+        sendKey, onStarted: fast.onStarted,
       });
+      if (fast.closed) { fast.settle(); loadFast().then((m) => m.fastFinishAnswer(res, { machine, fromDepartment, toDepartment, sendKey, photo: finishModal.photo, expectedDurationMinutes, isOverrun, overrunMinutes }, { currentUser, clearDraft, failText, appreciate, showToast, onUpload: onUploadAttachment, savePhoto: saveFinishPhoto, offerRetry: offerFollowUpRetry, finishVerb, reopen: (m2, key) => { openFinishModal(m2); setFinishModal((prev) => (prev && prev.machine && sameId(prev.machine.id, m2.id) ? { ...prev, sendKey: key } : prev)); } })).catch(() => fastFallback(res)); return; }   // sheet already closed: answer by toast
       if (!res || res.success === false) {
         draftOutcomeRef.current.finish.failed = true;
         showToast("Transfer failed", failText(res), "urgent");
@@ -770,7 +772,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       draftOutcomeRef.current.finish.failed = true;
       showToast("Transfer failed", failText(e), "urgent");
     } finally {
-      setTransferBusy(false);
+      setTransferBusy(false); fast.settle();
     }
   };
 
@@ -811,6 +813,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     setAcceptModal({ ...acceptState, draftRestored: acceptRestored });
   };
 
+  const fastFallback = (res) => (res && res.success !== false ? showToast("Saved", "", "info") : showToast("Not saved", failText(res), "urgent"));   // 2027-01-01: the answer chunk could not load
+  const fastAcceptSheet = (handover) => (handover.toDepartment !== "Ready" ? makeFastSheet({ key: `accept:${handover.id}`, label: `Saving ${handover.bomKey}…`, close: () => { draftOutcomeRef.current.accept.failed = true; setAcceptModal(null); afterPaint(() => focusMachineCard(handover.machineId)); } }) : null);   // 2027-01-01 (owner 16:08): not Ready — the Accept sheet closes at the handler's first write (draft kept until it answers)
   const submitAcceptHandover = async () => {
     if (!acceptModal || (acceptModal.busy && !deptTake.resuming())) return;   // 2027-01-01 (owner 09:51): only the Take from rack re-run passes a busy sheet
     const painted = paintOnce(`accept:${acceptModal.handover?.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one accept)
@@ -869,6 +873,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
     if (handover.toDepartment === "Ready") claimReadyCard(handover.machineId);   // the app-shell "🎉 Machine Ready" toast skips this machine; the card shows instead
     let res;
+    const fast = fastAcceptSheet(handover);   // 2027-01-01 (owner 16:08): fast Accept (not Ready)
     try {
     res = await onAcceptHandover({ handoverId: handover.id, password, pendingItemsToRaise, holdReason: holdReason.trim(),
                                          // Pass through so the handler can snapshot the Before-Receive response.
@@ -877,12 +882,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                          // Feature 5 — accept-side team snapshot.
                                          acceptTeamMembers: acceptTeamMembers.filter(Boolean),
                                          // This acceptance's own signature (snapshotted on the hand-over row).
-                                         signatureSvg: sigSvg });
+                                         signatureSvg: sigSvg, onStarted: fast ? fast.onStarted : null });
     } catch (e) {
       res = { success: false, error: (e && e.message) || "Accept failed." };
     } finally {
-      if ((!res || res.success === false) && !isBusyResult(res)) draftOutcomeRef.current.accept.failed = true;
+      if ((!res || res.success === false) && !isBusyResult(res) && !(fast && fast.closed)) draftOutcomeRef.current.accept.failed = true;
     }
+    if (fast && fast.closed) { fast.settle(); loadFast().then((m) => m.fastAcceptAnswer(res, { handover, pendingItemsToRaise, acceptTeamMembers, acceptingLate }, { currentUser, clearDraft, writeTeamMemory, appreciate, reopen: openAcceptModal })).catch(() => fastFallback(res)); return; }   // sheet already closed: answer by toast
     // 2026-12-15 — a second tap while the first Accept is still saving.
     // 2026-12-21 (owner 17:53, sweep fix 2): the running save may belong to a sheet that is gone (page left and
     // opened again), so its answer never reaches this one — busy goes off with "Already saving — please wait a moment."
@@ -982,6 +988,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const canReleaseFromRack = canDo("machines", "release") || isAdminUser;
   const [rackTakeBusy, setRackTakeBusy] = useState(null);
   const deptTake = useDeptTake({ onTakeFromRack, onAcceptHandover, canDo, canAcceptHandover, myDepartments, isAdminUser, handovers, showToast, acceptModal, submit: submitAcceptHandover });   // 2027-01-01 (owner 09:43 / 09:51)
+  useEffect(() => (rackOnlyView || isAdminUser ? prefetchOnIdle(() => import("./takeFromRack.js")) : undefined), [rackOnlyView, isAdminUser]); useEffect(() => prefetchOnIdle(loadFast), []);   // 2027-01-01 (owner 16:08): the Take from rack code is loaded before the first tap
   // 2026-12-21 (owner 18:21, sweep item 6): phone only — each Active Build card is compact (identity, status,
   // hold / late, remarks and EVERY button stay); the stepper's circles / labels open with the
   // card's own "Details" toggle. Laptop cards are unchanged (toggle not rendered, CSS ≤ 767 px).
@@ -1870,6 +1877,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     /* mt-premium (2026-10-31): cream/ivory surfaces and gold hairlines scoped
        to this page only — the rest of the ERP keeps its standard white. */
     <div className="flex-1 overflow-y-auto mt-premium" ref={mtRootRef}>
+      <MtSavingPill />{/* 2027-01-01 (owner 16:08): "Saving…" while a fast Accept / Finish & Transfer saves in the background */}
 
       {/* 2026-11-05 (fast tap) — every pop-up of this page mounts inside a
           permanent display:contents host (no box, no layout change). Mounting
@@ -2940,8 +2948,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           </div>
         )}
 
-        {/* ── Issue detail popup ── moved to its own on-demand chunk (IssueDetailPopup.jsx, 2027-01-01: + who raised / completed) */}
-        {issuePopup && <IssueDetail issue={issuePopup} users={allUsers} onClose={() => setIssuePopup(null)} onView={(mm) => { setFilter("active"); setExpanded(mm.id); setIssuePopup(null); }} />}
+        {/* ── Issue detail popup ── */}
+        {issuePopup && <IssueDetailSheet issuePopup={issuePopup} setExpanded={setExpanded} setFilter={setFilter} setIssuePopup={setIssuePopup} users={allUsers} />}
+
         {/* 2026-12-25 15:04 (owner "decision aap lo" on "every count shows in ONE place"): the six summary boxes are the
             tappable summary line of the Factory line band (mtNavCards below → FactoryLine nav); same lists, same taps. */}
         {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8: space kept until it joins */}
@@ -4503,34 +4512,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           Full screen on every device: a fixed bar with Back, the title, Print
           and Close; the report sheet scrolls under it. Print shows only the
           report (see .print-machine-report in index.css). */}
-      {reportMachineId && (
-        <FocusDialog className="mt-report-modal fixed inset-0 z-[95] flex flex-col" role="dialog" aria-label="Machine report"
-             style={{ background: "rgba(17,24,39,0.55)", backdropFilter: "blur(6px)" }}>
-          <div className="mt-report-bar flex items-center gap-2 px-3 sm:px-5 py-2.5 flex-shrink-0"
-               style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>
-            <button type="button" data-report-back onClick={() => setReportMachineId(null)}
-                    className="h-9 px-3 rounded-lg text-[12px] font-black flex items-center gap-1.5"
-                    style={{ border: "1px solid var(--border-rim)", color: "var(--text-strong)" }}>← Back</button>
-            <div className="text-[13px] font-black truncate flex-1 min-w-0" style={{ color: "var(--text-strong)" }}>
-              Machine report{(() => { const m = machineLog.find((x) => sameId(x.id, reportMachineId)); return m ? ` · ${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}` : ""; })()}
-            </div>
-            <button type="button" data-report-print onClick={printMachineReport}
-                    className="h-9 px-3 rounded-lg text-[12px] font-black text-white flex items-center gap-1.5"
-                    style={{ background: "#2640B0" }}>🖨 <span className="hidden sm:inline">Print / PDF</span></button>
-            <button type="button" aria-label="Close report" onClick={() => setReportMachineId(null)}
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-[15px] font-black"
-                    style={{ background: "rgba(17,24,39,0.07)", color: "var(--text-dim)" }}>✕</button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-2 sm:p-6" onClick={(e) => e.target === e.currentTarget && setReportMachineId(null)}>
-            <div className="mt-report-sheet mx-auto w-full max-w-4xl rounded-xl p-4 sm:p-8" style={{ background: "#fff", boxShadow: "0 24px 60px rgba(17,24,39,0.25)" }}>
-              <AtoZMachineReport machineId={reportMachineId} machineLog={machineLog} bomDefs={bomDefs} handovers={handovers}
-                                 pendingHandoverItems={pendingHandoverItems} deptRatings={deptRatings} checklistResponses={checklistResponses}
-                                 outwardLog={outwardLog} items={items} attachments={attachments} settings={settings}
-                                 auditLog={auditLog} allUsers={allUsers} generatedBy={currentUser?.fullName || currentUser?.name || currentUser?.username || ""} />
-            </div>
-          </div>
-        </FocusDialog>
-      )}
+      {reportMachineId && <MachineReportSheet allUsers={allUsers} attachments={attachments} auditLog={auditLog} bomDefs={bomDefs} checklistResponses={checklistResponses} currentUser={currentUser} deptRatings={deptRatings} handovers={handovers} items={items} machineLog={machineLog} outwardLog={outwardLog} pendingHandoverItems={pendingHandoverItems} printMachineReport={printMachineReport} reportMachineId={reportMachineId} setReportMachineId={setReportMachineId} settings={settings} />}
 
       <div className="mt-sheet-host" style={{ display: "contents" }}>
       {/* ── Reports chooser (2026-11-03) — the four PDF reports ── */}
@@ -4592,101 +4574,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
       {/* ── Report viewer for the four reports (2026-11-03) — same full-screen
           sheet and print rules as the machine report above. ── */}
-      {reportDoc && (() => {
-        const m = machineLog.find((x) => sameId(x.id, reportDoc.machineId));
-        const by = currentUser?.fullName || currentUser?.name || currentUser?.username || "";
-        const heading = { customer: "Customer report", company: "Company full report", hold: "On hold report", pending: "Pending jobs report" }[reportDoc.kind];
-        const deptOptions = [...new Set((pendingHandoverItems || []).map((p) => p.assignedDepartment || "Unassigned"))].sort();
-        return (
-          <FocusDialog className="mt-report-modal fixed inset-0 z-[95] flex flex-col" role="dialog" aria-label={heading} data-report-viewer={reportDoc.kind}
-               style={{ background: "rgba(17,24,39,0.55)", backdropFilter: "blur(6px)" }}>
-            <div className="mt-report-bar flex items-center gap-2 px-3 sm:px-5 py-2.5 flex-shrink-0 flex-wrap"
-                 style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>
-              <button type="button" data-report-doc-back onClick={() => { setReportDoc(null); setReportsMenu(true); }}
-                      className="h-9 px-3 rounded-lg text-[12px] font-black flex items-center gap-1.5"
-                      style={{ border: "1px solid var(--border-rim)", color: "var(--text-strong)" }}>← Reports</button>
-              <div className={`text-[13px] font-black truncate flex-1 min-w-0 ${reportDoc.kind === "hold" || reportDoc.kind === "pending" ? "max-sm:invisible" : ""}`} style={{ color: "var(--text-strong)" }}>
-                {heading}{m && (reportDoc.kind === "customer" || reportDoc.kind === "company") ? ` · ${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}` : ""}
-              </div>
-              {reportDoc.kind === "hold" && (
-                <select data-report-period value={holdPeriod} onChange={(e) => setHoldPeriod(e.target.value)} className="rpt-bar-select" aria-label="Period">
-                  {RPT_PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-              )}
-              {reportDoc.kind === "pending" && (
-                <>
-                  <select data-report-dept value={pendDept} onChange={(e) => setPendDept(e.target.value)} className="rpt-bar-select" aria-label="Department">
-                    <option value="">All departments</option>
-                    {deptOptions.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <label className="text-[12px] font-bold flex items-center gap-1.5 px-1" style={{ color: "var(--text-strong)" }}>
-                    <input type="checkbox" data-report-include-done checked={pendIncludeDone} onChange={(e) => setPendIncludeDone(e.target.checked)} /> Include completed
-                  </label>
-                </>
-              )}
-              <button type="button" data-report-doc-print onClick={printReportDoc}
-                      className="h-9 px-3 rounded-lg text-[12px] font-black text-white flex items-center gap-1.5"
-                      style={{ background: "#2640B0" }}>Print / PDF</button>
-              <button type="button" aria-label="Close report" onClick={closeReports}
-                      className="w-9 h-9 rounded-full flex items-center justify-center text-[15px] font-black"
-                      style={{ background: "rgba(17,24,39,0.07)", color: "var(--text-dim)" }}>✕</button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-2 sm:p-6" onClick={(e) => e.target === e.currentTarget && closeReports()}>
-              <div className="mt-report-sheet mx-auto w-full max-w-4xl rounded-xl p-4 sm:p-8" style={{ background: "#fff", boxShadow: "0 24px 60px rgba(17,24,39,0.25)" }}>
-                {reportDoc.kind === "customer" && <CustomerMachineReport machineId={reportDoc.machineId} machineLog={machineLog} bomDefs={bomDefs} handovers={handovers}
-                                                     checklistResponses={checklistResponses} attachments={attachments} settings={settings} generatedBy={by}
-                                                     pendingHandoverItems={pendingHandoverItems} outwardLog={outwardLog} auditLog={auditLog} items={items} allUsers={allUsers} />}
-                {reportDoc.kind === "company" && <AtoZMachineReport machineId={reportDoc.machineId} machineLog={machineLog} bomDefs={bomDefs} handovers={handovers}
-                                                     pendingHandoverItems={pendingHandoverItems} deptRatings={deptRatings} checklistResponses={checklistResponses}
-                                                     outwardLog={outwardLog} items={items} attachments={attachments} settings={settings}
-                                                     auditLog={auditLog} allUsers={allUsers} generatedBy={by} />}
-                {reportDoc.kind === "hold" && <OnHoldReport period={holdPeriod} machineLog={machineLog} handovers={handovers} auditLog={auditLog} allUsers={allUsers} settings={settings} generatedBy={by} />}
-                {reportDoc.kind === "pending" && <PendingJobsReport includeDone={pendIncludeDone} dept={pendDept} machineLog={machineLog} pendingHandoverItems={pendingHandoverItems} allUsers={allUsers} settings={settings} generatedBy={by} />}
-              </div>
-            </div>
-          </FocusDialog>
-        );
-      })()}
+      {reportDoc && <ReportDocSheet allUsers={allUsers} attachments={attachments} auditLog={auditLog} bomDefs={bomDefs} checklistResponses={checklistResponses} closeReports={closeReports} currentUser={currentUser} deptRatings={deptRatings} handovers={handovers} holdPeriod={holdPeriod} items={items} machineLog={machineLog} outwardLog={outwardLog} pendDept={pendDept} pendIncludeDone={pendIncludeDone} pendingHandoverItems={pendingHandoverItems} printReportDoc={printReportDoc} reportDoc={reportDoc} setHoldPeriod={setHoldPeriod} setPendDept={setPendDept} setPendIncludeDone={setPendIncludeDone} setReportDoc={setReportDoc} setReportsMenu={setReportsMenu} settings={settings} />}
 
       <div className="mt-sheet-host" style={{ display: "contents" }}>
-      {deleteModal && (() => {
-        const m = deleteModal.machine;
-        const submit = async () => {
-          if (deleteModal.busy) return;
-          setDeleteModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-          const r = await settleSave(() => onDeleteMachine({ machineId: m.id, reason: deleteModal.reason.trim() }), "Could not delete.");
-          if (r && r.success === false) { setDeleteModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not delete." } : prev); return; }
-          setDeleteModal(null);
-          showToast(`${m.bomKey}${m.serialNo ? ` · S/N ${m.serialNo}` : ""} deleted`);
-        };
-        return (
-          <div data-delete-modal className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-4"
-               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
-               onClick={(e) => e.target === e.currentTarget && !deleteModal.busy && setDeleteModal(null)}>
-            <FocusDialog aria-label="Delete this machine" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
-              <h3 className="text-base font-black text-red-700 mb-1">Delete this machine?</h3>
-              <div data-delete-target className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.3)" }}>
-                <div className="text-[14px] font-black text-slate-900">{m.bomKey}</div>
-                <div className="text-[12px] text-slate-700">Serial number: <span className="font-bold">{m.serialNo || "—"}</span> · {m.status === "completed" ? "Ready" : `now in ${m.currentDepartment || m.stage}`}</div>
-              </div>
-              <p className="text-[11px] text-slate-600 mb-3">The machine and its hand-over, checklist, rating and pending-job records are removed. Stock, the BOM, the rack set-up and every other machine are not touched. Who deleted it, when and what it was is kept in the Audit Trail. This cannot be undone.</p>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Reason (optional)</label>
-              <textarea data-delete-reason rows={2} value={deleteModal.reason} disabled={deleteModal.busy}
-                        onChange={(e) => setDeleteModal((prev) => prev ? { ...prev, reason: e.target.value, error: "" } : prev)}
-                        placeholder="e.g. test machine"
-                        className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none"
-                        style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
-              {deleteModal.error && <div className="mt-3 text-[11px] font-bold px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#dc2626" }}>{deleteModal.error}</div>}
-              <div className="flex gap-2 mt-4">
-                <button type="button" onClick={() => setDeleteModal(null)} disabled={deleteModal.busy} className="flex-1 h-11 rounded-lg text-[13px] font-bold text-slate-600 border transition-all disabled:opacity-40" style={{ borderColor: "rgba(17,24,39,0.15)" }}>Cancel</button>
-                <button type="button" data-delete-confirm onClick={submit} disabled={deleteModal.busy} className="flex-[2] min-h-[48px] rounded-xl text-[14px] font-black text-white transition-all disabled:opacity-50" style={{ background: "#dc2626" }}>
-                  {deleteModal.busy ? "Deleting…" : "Delete machine"}
-                </button>
-              </div>
-            </FocusDialog>
-          </div>
-        );
-      })()}
+      {deleteModal && <DeleteMachineSheet deleteModal={deleteModal} onDeleteMachine={onDeleteMachine} setDeleteModal={setDeleteModal} showToast={showToast} />}
 
       {holdModal && (() => {
         const m = holdModal.machine;
@@ -4749,110 +4640,15 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         );
       })()}
 
-      {pullBack && (() => {
-        const h = pullBack.handover;
-        const submit = async () => {
-          if (pullBack.busy) return;
-          if (!pullBack.reason.trim()) { setPullBack((prev) => prev ? { ...prev, error: "Write the reason for pulling this machine back." } : prev); return; }
-          setPullBack((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-          const r = await settleSave(() => onPullBackHandover({ handoverId: h.id, reason: pullBack.reason.trim() }), "Could not pull back.");
-          if (r && r.success === false) { setPullBack((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not pull back." } : prev); return; }
-          setPullBack(null);
-          showToast(`${h.bomKey}${h.serialNo ? ` · S/N ${h.serialNo}` : ""} pulled back`, `Stays in ${h.fromDepartment} · hand-over to ${h.toDepartment} cancelled`);
-        };
-        return (
-          <div className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-4"
-               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
-               onClick={(e) => e.target === e.currentTarget && !pullBack.busy && setPullBack(null)}>
-            <FocusDialog aria-label="Pull back" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
-              <h3 className="text-base font-black text-slate-800 mb-1">Pull back from {h.toDepartment}</h3>
-              <p className="text-[11px] text-slate-500 mb-3">{h.bomKey}{h.serialNo ? ` · S/N ${h.serialNo}` : ""} · sent by {h.fromDepartment}</p>
-              <p className="text-[11px] text-slate-600 mb-3">The hand-over to {h.toDepartment} is cancelled and the machine stays with {h.fromDepartment}, which can finish and transfer it again. The cancelled hand-over and your reason stay in the history.</p>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Reason <span className="text-red-500">*</span></label>
-              <textarea rows={2} value={pullBack.reason} disabled={pullBack.busy} autoFocus
-                        onChange={(e) => setPullBack((prev) => prev ? { ...prev, reason: e.target.value, error: "" } : prev)}
-                        placeholder="e.g. sent to the wrong department; work not finished"
-                        className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none"
-                        style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
-              {pullBack.error && <div className="mt-3 text-[11px] font-bold px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#dc2626" }}>{pullBack.error}</div>}
-              <div className="flex gap-2 mt-4">
-                <button type="button" onClick={() => setPullBack(null)} disabled={pullBack.busy} className="flex-1 h-11 rounded-lg text-[13px] font-bold text-slate-600 border transition-all disabled:opacity-40" style={{ borderColor: "rgba(17,24,39,0.12)" }}>Cancel</button>
-                <button type="button" onClick={submit} disabled={pullBack.busy} className="flex-[2] min-h-[48px] rounded-xl text-[14px] font-black text-white transition-all disabled:opacity-50" style={{ background: "#dc2626", color: "#ffffff" }}>
-                  {pullBack.busy ? "Pulling back…" : "↩ Pull back machine"}
-                </button>
-              </div>
-            </FocusDialog>
-          </div>
-        );
-      })()}
+      {pullBack && <PullBackSheet onPullBackHandover={onPullBackHandover} pullBack={pullBack} setPullBack={setPullBack} showToast={showToast} />}
 
       {/* ── Sender Undo (2026-11-03, owner-approved) ── the worker who sent the
           machine takes it back within 5 minutes, before it is accepted. Same
           path as the admin Pull back (onPullBackHandover), re-checked on a
           fresh read inside the handler. */}
-      {rackSendAsk && (() => {
-        const yes = async () => {
-          if (rackSendAsk.busy) return;
-          setRackSendAsk((prev) => prev ? { ...prev, busy: true } : prev);
-          try { await rackSendAsk.run(); } finally { setRackSendAsk(null); }
-        };
-        // zIndex inline: .modal-backdrop is z 50 in index.css, and this must
-        // sit above the rack panel (z 65) it can be opened from.
-        return (
-          <div className="modal-backdrop fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-3 sm:p-4" data-rack-send-ask
-               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)", zIndex: 75 }}
-               onClick={(e) => e.target === e.currentTarget && !rackSendAsk.busy && setRackSendAsk(null)}>
-            <FocusDialog role="dialog" aria-modal="true" aria-label="Confirm send" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(21,128,61,0.45)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
-              <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Send {rackSendAsk.name} to {rackSendAsk.to}?</h3>
-              <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Are you sure?</p>
-              <p className="text-[12.5px] mt-1" style={{ color: "var(--text-dim)" }}>The rack becomes empty.</p>
-              <div className="flex gap-2 mt-4">
-                <button type="button" data-rack-send-no onClick={() => setRackSendAsk(null)} disabled={rackSendAsk.busy}
-                        className="flex-1 min-h-[48px] rounded-xl text-[15px] font-bold border transition-all active:scale-[0.97] disabled:opacity-40"
-                        style={{ borderColor: "rgba(17,24,39,0.15)", color: "#334155" }}>Keep here</button>
-                <button data-needs-net type="button" data-rack-send-yes onClick={yes} disabled={rackSendAsk.busy}
-                        className="flex-[2] min-h-[48px] rounded-xl text-[15px] font-black text-white transition-all active:scale-[0.97] disabled:opacity-80"
-                        style={{ background: "#15803d" }}>
-                  {rackSendAsk.busy ? "⏳ Please wait…" : `Send to ${rackSendAsk.to}`}
-                </button>
-              </div>
-            </FocusDialog>
-          </div>
-        );
-      })()}
+      {rackSendAsk && <RackSendUndoSheet rackSendAsk={rackSendAsk} setRackSendAsk={setRackSendAsk} />}
 
-      {undoAsk && (() => {
-        const h = undoAsk.handover;
-        const name = `${h.bomKey || "Machine"}${h.serialNo ? ` · ${h.serialNo}` : ""}`;
-        const yes = async () => {
-          if (undoAsk.busy) return;
-          setUndoAsk((prev) => prev ? { ...prev, busy: true } : prev);
-          const r = await settleSave(() => onPullBackHandover({ handoverId: h.id, bySender: true }), "Could not take it back.");
-          setUndoAsk(null);
-          if (r && r.success === false) { showToast("Cannot undo", r.error || "Could not take it back.", "urgent"); return; }
-          showToast("Taken back", `${name} is back in ${h.fromDepartment}`);
-        };
-        return (
-          <div className="modal-backdrop fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-3 sm:p-4" data-sender-undo-ask
-               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
-               onClick={(e) => e.target === e.currentTarget && !undoAsk.busy && setUndoAsk(null)}>
-            <FocusDialog aria-label="Confirm take back" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(245,158,11,0.5)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
-              <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Take {name} back from {h.toDepartment}?</h3>
-              <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Are you sure?</p>
-              <div className="flex gap-2 mt-4">
-                <button type="button" onClick={() => setUndoAsk(null)} disabled={undoAsk.busy}
-                        className="flex-1 min-h-[48px] rounded-xl text-[15px] font-bold border transition-all active:scale-[0.97] disabled:opacity-40"
-                        style={{ borderColor: "rgba(17,24,39,0.15)", color: "#334155" }}>Cancel</button>
-                <button data-needs-net type="button" data-sender-undo-yes onClick={yes} disabled={undoAsk.busy}
-                        className="flex-[2] min-h-[48px] rounded-xl text-[15px] font-black transition-all active:scale-[0.97] disabled:opacity-80"
-                        style={{ background: "#f59e0b", color: "#1f1300" }}>
-                  {undoAsk.busy ? "⏳ Please wait…" : "Take back"}
-                </button>
-              </div>
-            </FocusDialog>
-          </div>
-        );
-      })()}
+      {undoAsk && <SenderUndoSheet onPullBackHandover={onPullBackHandover} setUndoAsk={setUndoAsk} showToast={showToast} undoAsk={undoAsk} />}
 
       {/* ── Pending job action (2026-10-30): part received / work completed ── */}
       {/* 2026-10-31 — Pending Jobs drawer for one machine (opened from its
