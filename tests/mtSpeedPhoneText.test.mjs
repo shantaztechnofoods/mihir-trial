@@ -18,7 +18,8 @@ const MP = () => strip(readSrc("src/modules/machine-tracker/MachinePage.jsx"));
 
 // ── (1) report screens on demand ───────────────────────────────────────────
 test("(1) MachinePage no longer imports the report screens from the reports module statically", () => {
-  const src = MP();
+  // 2027-01-01: the report viewer moved verbatim into MtRareSheets.jsx (loaded on demand, MT chunk budget) — read both
+  const src = MP() + strip(readSrc("src/modules/machine-tracker/MtRareSheets.jsx"));
   const fromReports = [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"\.\.\/reports\/index\.js"/g)].map((m) => m[1]).join(",");
   for (const c of ["AtoZMachineReport", "CustomerMachineReport", "OnHoldReport", "PendingJobsReport"]) {
     assert.ok(!new RegExp(`\\b${c}\\b`).test(fromReports), `${c} still comes in statically from ../reports/index.js`);
@@ -145,8 +146,13 @@ test("(3) the Reports sheet and the report viewer sit inside the tracker root, w
   const src = readSrc("src/modules/machine-tracker/MachinePage.jsx");
   const root = src.indexOf('<div className="flex-1 overflow-y-auto mt-premium" ref={mtRootRef}>');
   assert.ok(root > 0);
-  assert.ok(src.indexOf("data-reports-chooser") > root && src.indexOf("data-report-viewer=") > root);
+  // 2027-01-01: the report viewer moved verbatim into MtRareSheets.jsx (MT chunk budget); it is rendered in place at
+  // its old spot (<ReportDocSheet … /> inside the root), and that file portals nothing out of the root either.
+  const rare = readSrc("src/modules/machine-tracker/MtRareSheets.jsx");
+  assert.ok(src.indexOf("data-reports-chooser") > root && src.indexOf("{reportDoc && <ReportDocSheet ") > root);
+  assert.ok(rare.includes("data-report-viewer="));
   assert.doesNotMatch(src, /createPortal/, "no MachinePage sheet is portaled out of the root");
+  assert.doesNotMatch(rare, /createPortal/, "no moved sheet is portaled out of the root");
   assert.match(readSrc("src/modules/machine-tracker/mtMotion.js"), /installKeyboardLift\(rootRef\.current\)/);
 });
 

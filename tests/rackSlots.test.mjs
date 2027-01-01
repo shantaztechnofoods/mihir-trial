@@ -793,7 +793,9 @@ test("App: Pull Back is offered in the rack panel and on the card, with no lock"
   // the card keeps its button(s)
   assert.ok((app.match(/isAdminUser && onPullBackHandover && \(/g) || []).length >= 3, "card + transfer list + rack panel");
   // one modal, above the rack panel
-  assert.equal((app.match(/\{pullBack && \(\(\) => \{/g) || []).length, 1);
+  // 2027-01-01: the modal body moved verbatim into MtRareSheets.jsx (MT chunk budget) — one call site, one body
+  assert.equal((app.match(/\{pullBack && <PullBackSheet /g) || []).length, 1);
+  assert.equal((app.match(/^export function PullBackSheet\(\{ /gm) || []).length, 1);
   assert.match(app, /modal-backdrop fixed inset-0 z-\[72\][\s\S]{0,200}?!pullBack\.busy && setPullBack\(null\)/);
   // the handler cancels the hand-over and adds history; it sets no lock/hold flag
   const start = app.indexOf("const handlePullBackHandover");

@@ -129,3 +129,60 @@ test("a condition changed at the call site fails (the base wrapper pair must mat
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /base has no `\{text && \(\(\) => \{`/);
 });
+
+// 2027-01-01 — E2: the moved components reached through a <name>Lazy.jsx wrapper of the fixed LAZY_SHEET_SRC shape
+// (the Machine Tracker page chunk size budget: rarely opened windows load in their own chunk).
+const LAZY = (extra = "", names = ["Box", "Tag"]) => `import React, { Suspense, lazy, useState } from "react";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
+import { importWithReload } from "../../utils/lazyImport.js";
+// comment lines are free
+const load = () => import("./Box.jsx");
+let Mod = null;
+load().then((m) => { Mod = m; }).catch(() => null);
+function sheet(name) {
+  const Lazy = lazy(() => (Mod ? Promise.resolve(Mod) : importWithReload(load)).then((m) => ({ default: m[name] })));
+  return function LazySheet(props) {
+    const [C] = useState(() => (Mod && Mod[name]) || Lazy);
+    return <SafeBoundary name={\`lazy-sheet-\${name}\`} label="this window"><Suspense fallback={null}><C {...props} /></Suspense></SafeBoundary>;
+  };
+}
+${extra}${names.map((n) => `export const ${n} = sheet("${n}");`).join("\n")}
+`;
+const viaLazy = (s) => s.replace('import { Box, Tag } from "./Box.jsx";', 'import { Box, Tag } from "./boxLazy.jsx";');
+
+test("E2: the moved components reached through a fixed-shape Lazy.jsx wrapper is a PURE MOVE", () => {
+  const r = run({ "src/modules/m/Page.jsx": viaLazy(PAGE_HEAD()), "src/modules/m/Box.jsx": BOX(), "src/modules/m/boxLazy.jsx": LAZY() });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /lazy wrapper src\/modules\/m\/boxLazy\.jsx → src\/modules\/m\/Box\.jsx \(Box, Tag\)/);
+});
+
+test("E2: a wrapper with one extra code line fails", () => {
+  const r = run({ "src/modules/m/Page.jsx": viaLazy(PAGE_HEAD()), "src/modules/m/Box.jsx": BOX(), "src/modules/m/boxLazy.jsx": LAZY("const sneaky = 1;\n") });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /does not match the fixed LAZY_SHEET_SRC shape/);
+});
+
+test("E2: a wrapper exporting a name that is not an extracted component fails", () => {
+  const r = run({ "src/modules/m/Page.jsx": viaLazy(PAGE_HEAD()), "src/modules/m/Box.jsx": BOX(), "src/modules/m/boxLazy.jsx": LAZY("", ["Box", "Tag", "Other"]) });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /exports Other, not components extracted/);
+});
+
+test("a re-export line with a trailing /* … */ comment counts like an import (handlers.js after its factory)", () => {
+  const r = run({ "src/modules/m/handlers.js": HANDLERS.replace('export { helper } from "./helper.js";', 'export { helper } from "./helper.js";   /* note */   // more') });
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /BAD:/);
+});
+
+// review-council #771: a re-export line that hides real code between two block comments is NOT a plain re-export
+import test2 from "node:test";
+import assert2 from "node:assert/strict";
+import { readFileSync as rf2 } from "node:fs";
+test2("split-accounting re-export filter does not swallow code between two block comments", () => {
+  const src = rf2(new URL("../scripts/split-accounting.mjs", import.meta.url), "utf8");
+  const m = src.match(/const REEXPORT = (\/.*\/);/);
+  assert2.ok(m, "REEXPORT regex present");
+  const R = eval(m[1]);
+  assert2.equal(R.test('export { a } from "./x.js"; /* c */'), true);
+  assert2.equal(R.test('export { a } from "./x.js"; /* c */ runSomething(); /* d */'), false);
+});
