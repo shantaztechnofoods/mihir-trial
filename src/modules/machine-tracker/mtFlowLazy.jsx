@@ -48,7 +48,7 @@ const adpLoad = () => importWithReload(() => import("./AdminPreview.jsx")); adpL
 const LazyAdp = lazy(adpLoad);
 export function AdminPreview(props) {
   return <SafeBoundary name="mt-admin-preview" label="What to do now" render={() => (
-    <Suspense fallback={<section className="adp adp-wait" aria-busy="true" aria-label="What to do now loading" style={{ marginBottom: 60 }} />}><LazyAdp {...props} /></Suspense>
+    <Suspense fallback={<section className="adp adp-wait" aria-busy="true" aria-label="What to do now loading" style={{ marginBottom: 60 }} />}><LazyAdp {...props} Desk={Desk} /></Suspense>
   )} />;
 }
 
@@ -57,4 +57,11 @@ export function AdminPreview(props) {
 const LazyIssue = lazy(() => importWithReload(() => import("./IssueDetailPopup.jsx")));
 export function IssueDetail(props) {
   return <SafeBoundary name="mt-issue-detail" label="the issue detail" render={() => <Suspense fallback={null}><LazyIssue {...props} /></Suspense>} />;
+}
+
+// 2027-01-01 (owner 18:37–18:41): the "Operate any department" desk (MtDesk.jsx, own chunk), handed to What to do now as `Desk`;
+// `wait` holds the desk bar's 60 px while the chunk loads (no layout shift).
+const LazyDesk = lazy(() => importWithReload(() => import("./MtDesk.jsx")));
+function Desk({ wait = null, ...props }) {
+  return <SafeBoundary name="mt-desk" label="Operate any department" render={() => <Suspense fallback={wait}><LazyDesk {...props} /></Suspense>} />;
 }

@@ -2941,7 +2941,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         )}
 
         {/* ── Issue detail popup ── moved to its own on-demand chunk (IssueDetailPopup.jsx, 2027-01-01: + who raised / completed) */}
-        {issuePopup && <IssueDetail p0={issuePopup} users={allUsers} onClose={() => setIssuePopup(null)} onView={(mm) => { setFilter("active"); setExpanded(mm.id); setIssuePopup(null); }} />}
+        {issuePopup && <IssueDetail issue={issuePopup} users={allUsers} onClose={() => setIssuePopup(null)} onView={(mm) => { setFilter("active"); setExpanded(mm.id); setIssuePopup(null); }} />}
         {/* 2026-12-25 15:04 (owner "decision aap lo" on "every count shows in ONE place"): the six summary boxes are the
             tappable summary line of the Factory line band (mtNavCards below → FactoryLine nav); same lists, same taps. */}
         {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8: space kept until it joins */}

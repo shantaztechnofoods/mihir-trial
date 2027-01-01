@@ -15,7 +15,6 @@ import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { JobHistory } from "../pending-jobs/index.js";
 import { pendingItemRemaining, pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { holdText, machineRemarks } from "./machineJobsView.js";
-import { istStamp, userNameOf } from "../pending-jobs/index.js";   // 2027-01-01 18:39 (owner): who called each job and who completed it
 import "./mtJobsSheet.css";
 import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo
 import { importWithReload } from "../../utils/lazyImport.js";
@@ -36,7 +35,7 @@ const svgSrc = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s
 const nameOf = (users, id) => { if (!id) return ""; const u = (users || []).find((x) => x && sameId(x.id, id)); return u ? (u.fullName || u.username || "") : ""; };
 // 2027-01-01 18:39 (owner): "वो किसने बाय डिफॉल्ट कॉल वे असेंबली और वो कोड बराबर किसने करेक्ट किया वो भी आना चाहिए" — person, department, time.
 const Who = ({ p, users }) => {
-  const by = (verb, id, d, at) => `${verb} ${[userNameOf(users, id), d, istStamp(at)].filter(Boolean).join(" · ")}`;
+  const by = (verb, id, d, at) => `${verb} ${[nameOf(users, id), d, when(at)].filter(Boolean).join(" · ")}`;
   return <div className="mjs-remark" data-sheet-who={p.id} style={{ fontWeight: 700 }}>{by(p.kind === "fault" ? "Called by" : "Raised by", p.raisedBy, p.raisedInDepartment, p.raisedAt)}{p.status === "resolved" ? ` — ${by("Completed by", p.resolvedBy, p.resolvedInDepartment, p.resolvedAt)}` : ""}</div>;
 };
 

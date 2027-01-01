@@ -61,7 +61,6 @@
     "sameId",
     "stockOfCode",
     "togglePick",
-    "userNameOf",
     "workToComplete"
   ],
   "dependsOn": {

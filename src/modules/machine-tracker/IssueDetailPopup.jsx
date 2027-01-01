@@ -8,7 +8,7 @@ import React from "react";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { jobRaisedLine, jobDoneLine } from "./jobWho.js";
 
-export default function IssueDetailPopup({ p0, users = [], onClose, onView }) {
+export default function IssueDetailPopup({ issue: p0, users = [], onClose, onView }) {
   if (!p0) return null;
           const items = p0._showAll || [p0];
           const fmtTime = (t) => { if (!t) return "—"; try { const d = new Date(t); return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }); } catch { return "—"; } };

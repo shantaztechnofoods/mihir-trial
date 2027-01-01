@@ -48,7 +48,8 @@ const gotoMT = async (p) => {
   if (await mt.count()) await mt.first().evaluate((el) => el.click());
   await settle(p, 2500);
 };
-const slots = (p) => p.locator("[data-mt-rack-section] [data-slot]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-slot")}=${e.getAttribute("data-slot-state")}`).join(" "));
+const slots = async (p) => { await p.locator("[data-mt-rack-section] [data-slot]").first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {}); return rawSlots(p); };
+const rawSlots = (p) => p.locator("[data-mt-rack-section] [data-slot]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-slot")}=${e.getAttribute("data-slot-state")}`).join(" "));
 const small = (p, sel) => p.locator(sel).evaluateAll((els) => els.filter((e) => e.offsetParent).map((e) => ({ t: (e.innerText || e.getAttribute("aria-label") || "").trim().slice(0, 30), h: e.getBoundingClientRect().height, f: parseFloat(getComputedStyle(e).fontSize) })).filter((x) => x.h < 44 || x.f < 12));
 let lastB = null;
 for (const [W, H] of [[1366, 900], [390, 844]]) {
@@ -115,6 +116,16 @@ for (const [W, H] of [[1366, 900], [390, 844]]) {
   ok(tag + "head: Dispatched (1) with the customer", await desk.locator('[data-dsk-tab="dispatched"]').getAttribute("data-n") === "1" && /Shree Foods/.test(await desk.locator("[data-dsk-dispatched]").first().innerText()));
   await desk.locator("[data-dsk-dispatch-search]").fill("GP-1"); await settle(p, 300);
   ok(tag + "head: dispatched search by gate pass", await desk.locator("[data-dsk-dispatched]").count() === 1);
+  // 19:39 audit (owner: "audit the Production Head UI on phone 390 and laptop 1366") — the mistakes found stay fixed
+  ok(tag + "audit: the desk bar words are never cut (Operate / Jobs / Dispatched)", await p.locator("[data-dsk-tab] span").evaluateAll((els) => els.every((e) => e.scrollWidth <= e.clientWidth + 1)));
+  ok(tag + "audit: the job's machine link is ≥ 44 px", await desk.locator('[data-dsk-tab="jobs"]').click().then(() => settle(p, 300)).then(() => p.locator("[data-dsk-job-machine]").evaluateAll((els) => els.length > 0 && els.every((e) => e.getBoundingClientRect().height >= 44))));
+  const ava = await p.locator("[data-staff-hero] .mtf-ava").evaluate((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), br: getComputedStyle(e).borderRadius }; }).catch(() => null);
+  ok(tag + "audit: the avatar is a 40 px circle beside the heading", !!ava && ava.w === 40 && ava.h === 40 && /999|50%/.test(ava.br), JSON.stringify(ava));
+  if (W < 768) {
+    const order = await p.evaluate(() => { const y = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : 1e9; }; return { mwt: y("[data-my-work-today]"), today: y("[data-today-line]"), adp: y("[data-adp]"), rack: y("[data-mt-rack-section]") }; });
+    ok(tag + "audit: My work today and Today come first on the phone (above What to do now and the rack)", order.mwt < order.adp && order.today < order.adp && order.mwt < order.rack, JSON.stringify(order));
+    ok(tag + "audit: the My work today row is not cut", await p.locator("[data-my-work-today] .mwt-row").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().right <= document.documentElement.clientWidth && e.scrollWidth <= e.clientWidth + 1)));
+  }
   const headSlots = await slots(p);
   ok(tag + "head: the SAME Production Rack View as admin (every crate, same state)", headSlots.length > 0 && headSlots === adminSlots, `${headSlots} vs ${adminSlots}`);
   ok(tag + "no page errors (head)", errs.length === 0, errs.join(" | "));

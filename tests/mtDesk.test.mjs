@@ -77,9 +77,9 @@ test("wiring: on-demand chunks, props only added, bottom Dispatched section kept
   const page = src("MachinePage.jsx");
   assert.match(page, /\}\} ph=\{isProdHead\} all=\{machineLog\} \/>/);
   assert.match(page, /breakdown: mtNavBreakdown, all: machineLog \}/);
-  assert.match(page, /<IssueDetail p0=\{issuePopup\}/);
+  assert.match(page, /<IssueDetail issue=\{issuePopup\}/);
   assert.match(page, /!staffMode && mtTab === "production" && <DispatchPanel/, "the bottom Dispatched section stays");
-  assert.match(src("AdminPreview.jsx"), /import\("\.\/MtDesk\.jsx"\)/);
+  assert.match(src("mtFlowLazy.jsx"), /import\("\.\/MtDesk\.jsx"\)/);
   assert.match(src("AdminPreview.jsx"), /style=\{\{ height: 60 \}\}/, "the desk bar's 60 px is held while it loads (no layout shift)");
   assert.match(src("mtFlowLazy.jsx"), /className="adp adp-wait"[^>]*style=\{\{ marginBottom: 60 \}\}/, "the page placeholder holds the same 60 px");
   assert.match(readFileSync(new URL("../src/modules/machine-tracker/mtDesk.css", import.meta.url), "utf8"), /\.dsk-bar \{[^}]*height: 48px; margin-top: 12px;/);

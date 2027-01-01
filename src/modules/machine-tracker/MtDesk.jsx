@@ -13,7 +13,7 @@
 //   Dispatched    — every dispatched machine, searchable by customer / serial / vehicle / gate pass; "Open the full
 //                   Dispatched list" opens the existing section (gate pass print, photo, undo) and scrolls to it.
 // DISPLAY ONLY: no handler, permission, count rule or data lives here. Text ≥ 12 px, buttons ≥ 44 px, no emoji.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { Boxes, ClipboardList, Truck, Search, ChevronRight, Info, X } from "lucide-react";
@@ -209,6 +209,14 @@ function Desk({ rowsInput = {}, acts = {}, users = [], ph = false, now = Date.no
   const openJobs = useMemo(() => deskJobs({ pendingItems: rowsInput.pendingItems, filter: "open" }).length, [rowsInput.pendingItems]);
   const sentN = useMemo(() => deskDispatched(rowsInput.all || []).length, [rowsInput.all]);
   const [tab, setTab] = useState("");
+  // 19:39 audit: the Production Head page's own layout fixes (mtDesk.css) are scoped by data-ph-desk on its page flow
+  const barRef = useRef(null);
+  useEffect(() => {
+    const flow = ph && barRef.current ? barRef.current.closest("[data-mtf-flow]") : null;
+    if (!flow) return undefined;
+    flow.setAttribute("data-ph-desk", "");
+    return () => flow.removeAttribute("data-ph-desk");
+  }, [ph]);
   const machinesN = DESK_DEPTS.reduce((n, d) => n + counts[d], 0);
   // One fixed-height bar (48 px + 12 px gap, every width) that AdminPreview reserves before this chunk arrives, so the
   // page never shifts; the open card below it appears only after a tap.
@@ -216,7 +224,7 @@ function Desk({ rowsInput = {}, acts = {}, users = [], ph = false, now = Date.no
     ["jobs", "Jobs", "Pending jobs — who called, who completed", ClipboardList, openJobs], ["dispatched", "Dispatched", "Dispatched machines", Truck, sentN]];
   return (
     <>
-      <div className="dsk-bar" role="group" aria-label={ph ? "Operate any department" : "Find a machine, job or dispatch"} data-dsk={ph ? "ph" : "admin"} data-dsk-open={tab || undefined}>
+      <div ref={barRef} className="dsk-bar" role="group" aria-label={ph ? "Operate any department" : "Find a machine, job or dispatch"} data-dsk={ph ? "ph" : "admin"} data-dsk-open={tab || undefined}>
         {TABS.map(([k, w, long, Icon, n]) => (
           <button key={k} type="button" className="dsk-tab" aria-pressed={tab === k} aria-expanded={tab === k} data-dsk-tab={k} data-n={n} title={long} aria-label={`${long}: ${n}`}
                   onClick={() => { tapHaptic(); setTab((cur) => (cur === k ? "" : k)); }}>

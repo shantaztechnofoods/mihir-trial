@@ -623,8 +623,8 @@
   },
   "src/modules/machine-tracker/MtDesk.jsx.css": {
    "kind": "page-css",
-   "raw": 8256,
-   "gz": 3078
+   "raw": 9603,
+   "gz": 3380
   },
   "src/modules/machine-tracker/MtFilterBar.jsx": {
    "kind": "page",
