@@ -156,6 +156,8 @@
   /* Scroll reveal: only cards that start below the fold (JS adds .wu-reveal) */
   .wu-reveal { opacity: 0; transform: translateY(8px); }
   .wu-reveal.wu-in { opacity: 1; transform: none; transition: opacity 360ms var(--ease-enter), transform 360ms var(--ease-enter); }
+  /* fix/scroll-blank-0101: a card reached during a fast scroll (or already on screen) shows at once */
+  .wu-reveal.wu-in.wu-in-now { transition: none !important; transition-delay: 0ms !important; }
 
   /* Rack crate settles; Ready seal turns once */
   .rack-crate { animation: wu-crate 380ms var(--ease-pop) backwards; }
