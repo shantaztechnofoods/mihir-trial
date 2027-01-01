@@ -182,6 +182,8 @@ PATH_MAP = [
     (r"^(src/modules/machine-tracker/(StoreDeskView\.jsx|MachinePage\.jsx)|src/modules/pending-stock/|tests/e2e/store-desk)", ["store-desk", "role-visibility", "staff-hold", "go-live-workflows"]),
     # 2026-12-31 (owner 17:04 / 17:21 / 17:23): Stores as an assignee, who wrote each job, Work to complete, BOM why-not-issued
     (r"^(src/modules/machine-tracker/(RaiseIssueModal|raiseIssueLazy|StoreDeskView|MachinePage)|src/modules/pending-jobs/|src/modules/pending-stock/|src/modules/bom/(BOMDrawer|BomWhyAsk|bomWhy)|tests/e2e/pending-stores)", ["pending-stores", "bom-unselected", "fill-rack-shortage", "direct-production-rack-full", "admin-action-preview", "store-desk"]),
+    # 2027-01-01 (owner 09:54): store desk Work to complete + department dashboard
+    (r"^(src/modules/machine-tracker/(StoreDeskMore\.jsx|storeDeskMore\.css|storeDeptBoard\.js|storePartSerials\.js|serialCorrection\.js|storeDeskLazy\.jsx|StoreDeskView\.jsx|RaiseIssueModal\.jsx|MachinePage\.jsx)|tests/e2e/store-desk-depts)", ["store-desk-depts", "store-desk", "pending-stores", "dept-phone", "admin-action-preview", "rack-critical-serials"]),
     # 2026-12-17 shell-guards: one bell on screen, sidebar menu top fade, build tag clear of the panel (owner 11:15)
     (r"^(src/shared/ui/glass\.css|src/app/layout/|src/modules/machine-tracker/MachinePage\.jsx|tests/e2e/shell-guards)", ["shell-guards", "role-visibility"]),
     (r"^src/shared/(ui/motion4\.css|ui/Count\.jsx|motion/)", ["motion4-mt-lock", "motion3-moments", "dashboard-line"]),

@@ -166,8 +166,10 @@ test("E: store desk counts a rack machine under Assembly and labels a parked han
   assert.equal(storeDeskWaitLabel(m, [{ ...parked, releasedAt: H(1) }]), "Waiting to accept");
   assert.equal(storeDeskWaitLabel({ id: 7 }, [toTrial]), "Waiting to accept");
   assert.equal(storeDeskWaitLabel({ id: 8 }, [toTrial]), "");
-  const src = read("src/modules/machine-tracker/StoreDeskView.jsx");
-  assert.match(src, /const d = storeDeskDept\(ownerOf\(m\)\);/);
+  // 2027-01-01 (owner 09:54): the department grouping and machine rows moved from StoreDeskView.jsx to
+  // storeDeptBoard.js / StoreDeskMore.jsx (department dashboard); the same two rules are checked there.
+  const src = read("src/modules/machine-tracker/StoreDeskMore.jsx");
+  assert.match(read("src/modules/machine-tracker/storeDeptBoard.js"), /const d = storeDeskDept\(ownerOf\(m\)\);/);
   assert.match(src, /\{waitLabel\(m\)\}<\/span>/);
   assert.ok(!/>Waiting to accept</.test(src), "no hard-coded label left");
 });
