@@ -66,6 +66,7 @@ import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
 import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inventoryData, vendors } from "./demoData.js";
 import { navItems } from "./layout/navItems.js";
 import { initialOpenPage, readOpenPage, rememberedFor, rememberedForOtherUser, writeOpenPage } from "./openPageMemory.js";   // 2026-12-31 (bug hunt F)
+import { workDeptView, workDeptMemory } from "./workDepartment.js";   // 2027-01-01 (owner 12:15): multi-department worker
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
@@ -169,7 +170,13 @@ function BellFallback({ notifications, dismissed, onClose }) {
 
 const NAV_PAGE_IDS = navItems.map((n) => n.id);   // 2026-12-31 (bug hunt F): the pages openPageMemory may reopen
 export default function App() {
-  const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode, sessionReconnecting } = useAuth();
+  const { currentUser: authUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode, sessionReconnecting } = useAuth();
+  // Owner 2027-01-01 12:15 / 12:18 (multi-department worker): a Department worker with 2+ departments picks ONE in
+  // the left menu and every page sees him as a worker of that department only (never a merged screen). View only:
+  // the database still scopes him by all his departments. Anyone else: currentUser === authUser (untouched).
+  const [workDeptPick, setWorkDeptPick] = useState(() => workDeptMemory(authUser?.id));
+  const [currentUser, workDepts] = useMemo(() => workDeptView(authUser, workDeptPick), [authUser, workDeptPick]);
+  const workDept = workDepts.length ? currentUser.departments[0] : null;
 
   // Boot mode. In Supabase mode the DB is the single source of truth — state starts EMPTY
   // and is filled by the on-mount hydration, so no demo/stale data is ever shown.
@@ -1791,6 +1798,7 @@ export default function App() {
           onNotifsOpen={() => setShowNotifs((v) => !v)}
           notifCount={activeNotifs.length}
           settings={settings}
+          workDeptSwitch={workDept && { depts: workDepts, value: workDept, handovers, onPick: (d) => { setWorkDeptPick(workDeptMemory(authUser?.id, d)); setMobileNavOpen(false); } }}
         />
       </PageErrorBoundary>
 
@@ -1809,7 +1817,7 @@ export default function App() {
           {"Reconnecting… your work is safe — don't close this page"}
         </div>
       )}
-      <main id="main-content" className="contents" data-page={activePage}>
+      <main id="main-content" className="contents" data-page={activePage} key={workDept || "main"}>
       <PageErrorBoundary
         pageId={activePage}
         buildTag={APP_BUILD}

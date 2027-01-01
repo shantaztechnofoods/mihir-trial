@@ -30,12 +30,12 @@ export function usernameRuleError(raw) {
   return null;
 }
 
-/** Department rule for a role: Department Staff needs exactly one; others any known ones. */
+/** Department rule for a role: Department Staff needs at least one (owner 2027-01-01: 2+ allowed); others any known ones. */
 export function departmentRuleError(roleKey, departments, workDepartments) {
   const list = Array.isArray(departments) ? departments : [];
   const bad = list.find((d) => !workDepartments.includes(d));
   if (bad !== undefined) return `Unknown department "${bad}"`;
-  if (roleKey === DEPT_STAFF_ROLE && list.length !== 1) return "Pick exactly one department for Department Staff";
+  if (roleKey === DEPT_STAFF_ROLE && list.length < 1) return "Pick at least one department for Department Staff";   // owner 2027-01-01 12:15: a worker may have 2+ departments
   return null;
 }
 
