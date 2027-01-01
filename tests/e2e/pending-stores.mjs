@@ -4,7 +4,7 @@
 //  a. Mechanical (mech) opens Report Issue on its machine: "Who must do it" offers Stores (part needed);
 //     typing "sheet missing" picks Stores by itself; sending says "Stores called";
 //  b. the job is saved for Stores, kind fault, raised in Mechanical by mech (no database change);
-//  c. Work to complete on mech's screen lists it under "I raised" with "From Mechanical · Ramesh";
+//  c. (since 2027-01-01 11:05) the job on mech's own machine is NOT repeated in Work to complete (shown once, on the card);
 //  d. the Assembly login gets no "Stores called" bell row (it is not theirs); the store login does;
 //  e. the store desk lists it under "Part missing — no item code" with who / when / S/N, and
 //     Give / Close (confirm step) closes it through the existing Part received;
@@ -79,20 +79,12 @@ for (const [W, H] of [[1366, 900], [390, 844]]) {
   // ── b. saved for Stores ──
   const j = (await jobs(p)).find((x) => /Patra sheet missing/.test(x.description || ""));
   ok(`${W}: b. job saved for Stores, kind fault, raised in Mechanical by mech`, !!j && j.assignedDepartment === "Stores" && j.kind === "fault" && j.raisedInDepartment === "Mechanical" && !!j.raisedBy, JSON.stringify(j));
-  // ── c. Work to complete (mech) ──
+  // ── c. Work to complete (mech) — since 2027-01-01 11:05 (owner: "2 टाइम शो करने का मतलब नहीं") a job on a machine
+  //    in my own department is shown once: on that machine's card, not again in Work to complete ──
   await settle(p, 800);
   const wtc = p.locator("[data-work-to-complete]");
-  await wtc.waitFor({ timeout: 8000 }).catch(() => {});
-  ok(`${W}: c. Work to complete shows on mech's screen`, await wtc.isVisible().catch(() => false));
-  if (await wtc.count()) {
-    await p.locator('[data-work-tab="iRaised"]').click(); await settle(p, 300);
-    const row = p.locator(`[data-work-row="${j && j.id}"]`);
-    const t = await row.innerText().catch(() => "");
-    ok(`${W}: c. "I raised" lists it with For Stores · From Mechanical · Ramesh`, /For Stores/.test(t) && /From Mechanical/.test(t) && /Ramesh/.test(t), t.replace(/\s+/g, " "));
-    const box = await p.locator('[data-work-tab="iRaised"]').boundingBox();
-    ok(`${W}: c. tabs are at least 44 px tall`, !!box && box.height >= 44, JSON.stringify(box));
-    await wtc.scrollIntoViewIfNeeded(); await shot(p, `work-to-complete-${W}`);
-  }
+  ok(`${W}: c. the job on mech's own machine is not repeated in Work to complete`, await p.locator(`[data-work-row="${j && j.id}"]`).count() === 0 && await p.locator('[data-work-tab="onMine"]').count() === 0);
+  if (await wtc.count()) { await wtc.scrollIntoViewIfNeeded(); await shot(p, `work-to-complete-${W}`); }
   if (phone) ok(`${W}: f. no sideways scroll (mech)`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
   // ── d. bell: Assembly gets nothing, store gets the call ──

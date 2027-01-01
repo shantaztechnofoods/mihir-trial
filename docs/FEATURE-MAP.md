@@ -1065,6 +1065,27 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   A machine left pointing at a **cancelled** hand-over (the pull-back's machine update failed) is unlinked automatically by
   `repairCancelledHandoverLink` (run from App.jsx's stuck-repair effect next to the stuck-accept repair; audit `handover_cancel_unlinked`, 2026-12-07, finding 3).
 * **Release from rack** (`handleReleaseHandover` `handlers.js:1330`).
+* **Take from rack — receiving department** (owner 2027-01-01 09:43 + 09:51, migration 119): any login of the hand-over's
+  `toDepartment` (normally Mechanical — staff and heads, `users.departments` + Accept machine) sees a big **Take from rack** button on
+  its "On the rack for you" card (`data-dept-take`, `DeptTakeButton`) and, when it also sees the Rack View, on the assembled crate
+  (`data-rack-take`, `CrateTakeButton`) — `src/modules/machine-tracker/deptTake.jsx`. It opens the SAME Accept popup titled
+  "Take from rack <slot> and accept into <dept>" (`takeAcceptTitle`); nothing is written until Confirm Acceptance: then
+  `handleTakeFromRack` (`src/modules/machine-tracker/takeFromRack.js`, audit `handover_released` + `rack_slot_released`, via
+  `mt_take_from_rack`, store `takeFromRack`) releases it and the normal `handleAcceptHandover` accepts it. Cancel = nothing changes.
+  Gate: `mayTakeFromRack` (`src/utils/rackTake.js`, mirrors the DB function). Without migration 119 the button hides for the tab
+  (`mt_take_rpc_off`) and the old "Waiting for your head to take it" note returns. Production Head / Admin **Send off rack** unchanged.
+  Tests: `tests/mechTakeFromRack.test.mjs`, `tests/db/119_mt_take_from_rack_tests.sql`, e2e `mech-take-from-rack` (390 + 1366).
+* **Rack tile + rack view for the receiving department** (owner 2027-01-01 11:35): Mechanical's phone tiles are On hold · Working ·
+  Sent by me · **Rack** (`DeptTiles rackTile`, `filterCss("rack")` keeps every crate); the "On the rack for you" section is now the rack
+  view `RackMini` (`deptTake.jsx`, `data-rack-mini`, `data-mini-slot` / `data-mini-state`) — Empty / Filled / In assembly / Assembled,
+  Take from rack only on an assembled crate waiting for this department. Phone: opens from the Rack tile (`deptPhone.css`); laptop: in place.
+  Tests: `tests/deptPhone.test.mjs`, e2e `mech-take-from-rack`, `dept-phone`.
+* **Assembly rack start on the crate** (owner 2027-01-01 11:05): the first-screen "Ready to assemble" cards (#756) are removed;
+  the Assembly floor gets one **Go to rack** line near the top ("N to assemble on the rack", `RackJump`, `data-snx-go-rack`), every
+  filled crate says **To assemble** (`data-rack-todo`) and carries **Start assembly** (`CrateStart`, `data-snx-start`, same
+  `startWithChecklist` handler as the crate's Assemble) — `SonuStaff.jsx`. **Work to complete** on the department board shows each
+  job once (`onceLists`, `jobWork.js`): jobs on machines in my department stay on their card only. Tests: `tests/sonuRackDirect.test.mjs`,
+  `tests/mechTakeFromRack.test.mjs`, e2e `sonu-rack-direct`, `pending-stores`.
 * **Change stage (admin correction)** `MachinePage.jsx:3569` (`handleStageUpdate` `MachinePage.jsx:1653` → `handleUpdateMachineStage` `handlers.js:42`).
 * **Delete machine** (Super Admin only) `MachinePage.jsx:3664`, `:4439` → `handleDeleteMachine` `handlers.js:1304` (migration 060).
 * **Certificate** buttons on Trial machines `MachinePage.jsx:2201`, `MachinePage.jsx:3780`, `MachinePage.jsx:3788` (§11).
@@ -1946,6 +1967,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleRegisterSignature` | `src/app/App.jsx:1197` |
 | `handleReject` | `src/modules/order-pipeline/ApprovalsPage.jsx:16` |
 | `handleReleaseHandover` | `src/modules/machine-tracker/handlers.js:1330` |
+| `handleTakeFromRack` | `src/modules/machine-tracker/takeFromRack.js:17` |
 | `handleRemoveRackMachine` | `src/modules/bom/handlers.js:16` |
 | `handleRenameBOM` | `src/modules/bom/handlers.js:203` |
 | `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:216` |

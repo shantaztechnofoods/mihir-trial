@@ -45,7 +45,7 @@ test("finish words: Done — put back on rack <slot> for a rack machine in Assem
 
 test("Sent on row: rack-parked hand-over waits on the rack for the next department", () => {
   const m = rackM({ stage: "Assembly", currentDepartment: "Assembly" });
-  assert.equal(sentOnText(m, { toDepartment: "Mechanical" }, true), "On rack M-10 (2) — waiting for Mechanical");
+  assert.equal(sentOnText(m, { toDepartment: "Mechanical" }, true), "On rack M-10 (2) — assembled");   // 2027-01-01 (owner 12:08): on the rack, not sent
   assert.equal(sentOnText(m, { toDepartment: "Mechanical" }, false), "→ Mechanical · awaiting accept");
   assert.equal(fromDeptWord({ fromDepartment: "BOM Issued", toDepartment: "Assembly" }), "Stores", "the store's issue reads Stores");
   assert.equal(fromDeptWord({ fromDepartment: "Electrical", toDepartment: "Trial" }), "Electrical");
@@ -82,8 +82,12 @@ test("Outward: a Direct Production issue opens the hand-over (local + Supabase),
 
 test("staff screen wiring: rack cards for the Assembly floor, badges, joined set = ONE card", () => {
   const P = read("src/modules/machine-tracker/MachinePage.jsx");
-  assert.match(P, /\{isAssemblyFloor && <RackStartLazy log=\{machineLog\} pend=\{pendingForMachine\} held=\{holdBlockMsg\} start=\{startWithChecklist\}/, "same handler as the crate's Assemble");
-  assert.ok(P.indexOf("<RackStartLazy") < P.indexOf('<Section title="To accept"'), "first on the screen, above To accept");
+  // 2027-01-01 (owner 11:05): no first-screen Start assembly cards — a Go to rack line; Start assembly is on the crate
+  assert.doesNotMatch(P, /<RackStartLazy/);
+  assert.match(P, /\{isAssemblyFloor && <RackJumpLazy log=\{machineLog\} pend=\{pendingForMachine\} held=\{holdBlockMsg\} ready=\{dataReady\} \/>\}/);
+  assert.ok(P.indexOf("<RackJumpLazy") < P.indexOf('<Section title="To accept"'), "the Go to rack line is near the top, above To accept");
+  assert.match(P, /\{sl\.status === "set" && isAssemblyFloor && <CrateStartLazy m=\{m\} pend=\{pendingForMachine\} held=\{holdBlockMsg\} start=\{startWithChecklist\}/, "same handler as the crate's Assemble");
+  assert.match(P, /\{sl\.status === "set" && <div data-rack-todo=\{sl\.id\}[^>]*>To assemble<\/div>\}/, "the crate says To assemble");
   assert.equal((P.match(/<RackBadgeLazy /g) || []).length, 2, "To accept + In your department cards");
   assert.match(P, /const stepForWorking = \(m\) => rackBackStep\(m, nextStepFor\(/);
   assert.match(P, /\{rackBackLabel\(m\) \|\| <>Finish → \{next\}<\/>\}/);

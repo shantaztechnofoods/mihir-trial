@@ -3,14 +3,11 @@
 //   16:53 "सोनू का काम वो कैसे इजी कर सकता है, रैक से उठा के रैक में फिर से डाल सकता है ... मोबाइल फ्रेंडली"
 //   16:56 "... रैक के सिवाय के मशीन उतना अच्छा इजी ऑपरेशन होना चाहिए"
 // Loaded in its own small chunk through deptPhoneLazy.jsx (the tracker page chunk stays inside its size budget).
-//   * RackStart — the rack machines waiting for Assembly, as cards on the staff first screen, each with ONE
-//     "Start assembly" button: the SAME handler + permission as the rack crate's Assemble (startWithChecklist →
-//     Before Starting Work checklist when the BOM has one → onStartProduction; canStartAssembly). Material still
-//     to collect or ON HOLD keeps the button off with the reason in words (as the crate does).
+//   * RackJump + CrateStart (2027-01-01 owner 11:05, replacing the first-screen RackStart cards) — see below.
 //   * RackBadge — on every Assembly card: "Rack <slot>" or "Direct — no rack" (display only).
 // RENDERING ONLY: no rule, count or data changes; every write is the existing handler.
 import React, { useState } from "react";
-import { Layers, Wrench, Zap, Hourglass } from "lucide-react";
+import { Layers, Zap } from "lucide-react";
 import { slotLabel } from "../../utils/rackSlots.js";
 import { rackStartList, rackBadgeOf } from "./sonuRackCards.js";
 import "./sonuStaff.css";
@@ -29,54 +26,54 @@ export function RackBadge({ m, h = null, row = false, inline = false }) {
   return row ? <span className="snx-badge-row">{el}</span> : el;
 }
 
-export function RackStart({ log, pend, held, start, notify: toast, fail, bomDefs = null, ready = true }) {
-  const [busy, setBusy] = useState(null);
+// 2027-01-01 (owner 11:05 IST): "स्टार्ट असेंबली वो ऑप्शन मत रखो, रैक में से ही पता चलना चाहिए कि इसका असेंबल होना बाकी है
+// या हो गया है। वो रैक से ही क्लिक करेगा स्टार्ट असेंबली". The first-screen "Ready to assemble" cards (RackStart, #756) are
+// gone. Instead: RackJump — one short line near the top ("N to assemble on the rack" + Go to rack, scrolls to the Production
+// Rack View), and CrateStart — "Start assembly" ON the rack crate (the SAME handler + permission as the crate's Assemble:
+// startWithChecklist → Before Starting Work checklist → onStartProduction; material still to collect or ON HOLD keeps it
+// off with the reason in words).
+export function RackJump({ log, pend, held, ready = true }) {
   const rows = rackStartList(log, pend, held);
   if (!ready || !rows.length) return null;
-  const go = (m) => {
-    if (busy) return;
-    setBusy(m.id);
-    setTimeout(() => setBusy((b) => (b === m.id ? null : b)), 4000);   // the Before Starting Work checklist may be closed without saving
+  const go = () => { try { document.querySelector("[data-mt-rack-section]")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } };
+  return (
+    <div className="wu-section snx-rack" data-staff-section="On the rack to assemble">
+      <button type="button" className="mt-card no-lift wu-card snx-jump" data-snx-go-rack onClick={go}>
+        <Layers size={20} strokeWidth={2.2} aria-hidden="true" />
+        <span className="snx-jump-t"><b>{rows.length}</b> to assemble on the rack</span>
+        <span className="snx-jump-go">Go to rack</span>
+      </button>
+    </div>
+  );
+}
+
+export function CrateStart({ m, pend, held, start, notify: toast, fail }) {
+  const [busy, setBusy] = useState(false);
+  const row = rackStartList([m], pend, held)[0];
+  if (!row) return null;
+  const why = row.why;
+  const go = (e) => {
+    e.stopPropagation();
+    if (busy || why) return;
+    setBusy(true);
+    setTimeout(() => setBusy(false), 4000);   // the Before Starting Work checklist may be closed without saving
     try {
       start([m.id], (out) => Promise.resolve(out).then((res) => {
-        setBusy(null);
+        setBusy(false);
         if (res && res.busy === true) return;   // a second tap while the first is saving (mtReliability isBusyResult)
         if (res && res.success === false) { toast("Could not start assembly", fail(res), "urgent"); return; }
         toast(`${m.rackSlot ? slotLabel(m.rackSlot) : "Rack"} — ${m.serialNo || m.bomKey}`, "Assembly started. The machine keeps this rack until it is sent to Mechanical.");
       }));
-    } catch (e) { setBusy(null); toast("Could not start assembly", fail(e), "urgent"); }
+    } catch (err) { setBusy(false); toast("Could not start assembly", fail(err), "urgent"); }
   };
   return (
-    <div className="wu-section snx-rack" data-staff-section="Ready to assemble">
-      <div className="wu-section-head">
-        <h2 className="wu-section-title">Ready to assemble</h2>
-        <span className="wu-count is-on"><span className="sr-only">{rows.length} machines</span><span aria-hidden="true">{rows.length}</span></span>
-        <span className="wu-section-hint">on the rack — start here</span>
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {rows.map(({ m, why }) => {
-          const url = (bomDefs || {})[m.bomKey]?.photoUrl;
-          return (
-            <div key={m.id} className="mt-card no-lift wu-card snx-card" data-tone="rack" data-mt-mid={m.id} data-snx-rack-card={m.id}>
-              <div className="snx-top">
-                {url ? <img src={url} alt="" width={56} height={56} className="snx-ph" loading="lazy" />
-                  : <span className="snx-ph snx-ph-ic" aria-hidden="true"><Wrench size={22} strokeWidth={1.8} /></span>}
-                <div className="min-w-0 flex-1">
-                  <div className="wu-title">{title(m)}</div>
-                  {m.bomLabel && <div className="wu-meta">{m.bomLabel}</div>}
-                  <div className="mt-1.5"><RackBadge m={m} /></div>
-                </div>
-              </div>
-              <button type="button" data-needs-net data-snx-start={m.id} disabled={!!why || busy === m.id} onClick={() => go(m)}
-                      className="mtx-next mtx-next-accept snx-start">
-                {why ? <Hourglass size={18} strokeWidth={2.2} aria-hidden="true" /> : <Wrench size={18} strokeWidth={2.2} aria-hidden="true" />}
-                <span>{busy === m.id ? "Please wait…" : "Start assembly"}</span>
-              </button>
-              {why && <div className="snx-why" data-snx-why={m.id}>{why}</div>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <span className="snx-crate-start" onClick={(e) => e.stopPropagation()}>
+      <button type="button" data-needs-net data-snx-start={m.id} disabled={!!why || busy} onClick={go} title={why || "Start assembly"}
+              className="mt-1.5 w-full min-h-[44px] rounded-lg px-2 py-1.5 text-[12px] font-black text-white disabled:cursor-not-allowed"
+              style={{ background: why ? "#475569" : "#b45309" }}>
+        {busy ? "Please wait…" : "Start assembly"}
+      </button>
+      {why && <span className="snx-why block" data-snx-why={m.id}>{why}</span>}
+    </span>
   );
 }

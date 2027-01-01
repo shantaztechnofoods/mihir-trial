@@ -17,7 +17,7 @@ const LAZY = { DeptTiles: lazyOf("DeptTiles"), DeptCardHead: lazyOf("DeptCardHea
 const loadS = () => import("./SonuStaff.jsx");
 let ModS = null;
 loadS().then((m) => { ModS = m; }).catch(() => null);
-for (const n of ["RackStart", "RackBadge"]) LAZY[n] = lazy(() => (ModS ? Promise.resolve(ModS) : importWithReload(loadS)).then((m) => ({ default: m[n] })));
+for (const n of ["RackJump", "CrateStart", "RackBadge"]) LAZY[n] = lazy(() => (ModS ? Promise.resolve(ModS) : importWithReload(loadS)).then((m) => ({ default: m[n] })));
 
 function piece(name, fallback = null) {
   return function DeptPiece(props) {
@@ -31,5 +31,6 @@ export const DeptTilesLazy = piece("DeptTiles", TilesHold);
 export const DeptCardHeadLazy = piece("DeptCardHead");
 export const DeptRemarksLazy = piece("DeptRemarks");
 export const deptPhoneReady = () => pending;
-export const RackStartLazy = piece("RackStart");
+export const RackJumpLazy = piece("RackJump");   // 2027-01-01 (owner 11:05): the first-screen Start assembly cards are gone — a Go to rack line instead
+export const CrateStartLazy = piece("CrateStart");   // Start assembly ON the rack crate
 export const RackBadgeLazy = piece("RackBadge");

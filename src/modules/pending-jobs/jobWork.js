@@ -36,3 +36,12 @@ export function workToComplete({ items = [], user = null, machines = [], departm
   };
 }
 
+// 2027-01-01 (owner 11:05 IST): "वर्क टू कंप्लीट में भी वो ही हो रहा है विथ टाइम एंड सीरियल। सो 2 टाइम शो करने का मतलब नहीं".
+// On the department board every job on a machine my department holds is already on that card (its jobs button): with
+// once, Work to complete keeps only the rest (for me elsewhere, I raised elsewhere) and has no On my machines list.
+export function onceLists(all, once) {
+  if (!once) return all;
+  const mine = new Set((all.onMine || []).map((p) => String(p.id)));
+  const keep = (l) => (l || []).filter((p) => !mine.has(String(p.id)));
+  return { forMe: keep(all.forMe), iRaised: keep(all.iRaised), onMine: [] };
+}

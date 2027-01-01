@@ -11,6 +11,11 @@
 .snx-ph { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; flex-shrink: 0; }
 .snx-ph-ic { display: inline-flex; align-items: center; justify-content: center; color: #6d28d9; background: rgba(124, 58, 237, .08); border: 1px solid rgba(124, 58, 237, .2); }
 .snx-start { width: 100%; min-height: 56px; margin-top: 12px; }
+.snx-jump { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; text-align: left; color: #1e293b; }
+.snx-jump-t { flex: 1; font-size: 15px; font-weight: 700; }
+.snx-jump-go { font-size: 14px; font-weight: 800; color: #1d4ed8; white-space: nowrap; }
+.snx-crate-start { display: block; }
+.snx-crate-start .snx-why { font-size: 12px; margin-top: 4px; }
 .snx-start:disabled { background: #e2e8f0 !important; color: #334155 !important; box-shadow: none !important; cursor: not-allowed; }
 .snx-why { margin-top: 6px; font-size: 12px; font-weight: 600; color: #475569; line-height: 1.35; }
 @media (prefers-reduced-motion: no-preference) { .snx-start { transition: transform .1s ease; } .snx-start:not(:disabled):active { transform: scale(.97); } }
