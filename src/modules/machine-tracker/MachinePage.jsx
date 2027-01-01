@@ -3161,8 +3161,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 )}
                                 <RackSerialsChip slotId={sl.id} machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers }} onOpen={() => { setRackPanelTab("serials"); setRackPanel(sl.id); }} />{sl.status === "assembled" && (
                                   <>
-                                    <div className="text-[9px] font-bold mt-1 px-1.5 py-0.5 rounded-full inline-block"
-                                         style={{ background: "rgba(21,128,61,0.10)", color: "#15803d" }}>✓ Assembled{niN ? ` · ${niN} part${niN === 1 ? "" : "s"} owed` : ""}</div>
+                                    {/* 2027-01-01 (owner 14:42 / 11:07): the second "✓ Assembled" pill is gone — the status pill above already says Assembled and the "Missing: …" line lists the owed parts */}
                                     {rackOnlyView && faceHo && faceCanSend && canAcceptHandover(canDo, faceHo.toDepartment) && !!onAcceptHandover && ((h) => (   /* 2027-01-01 (owner 11:35 / 12:13): the department head's Take from Rack (release + Accept), moved from the old card list onto the crate */
                                       <button data-needs-net type="button" data-staff-take={h.id} className="mt-1.5 w-full min-h-[44px] rounded-lg px-2 py-1.5 text-[12px] font-black text-white" style={{ background: "#7c3aed" }}
                                               disabled={!!acceptModal || rackTakeBusy === h.id || !!holdBlockMsg(m)}
