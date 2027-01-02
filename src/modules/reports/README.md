@@ -29,9 +29,15 @@ Report Center (KPIs, tables, department scoreboard, exports), the four printable
 | `reportCenterLogic.js` | 120 — pure Report Center rules: which tabs a role opens (not Report Master), own-department rows for department logins, date-range filters, open pending items, one acceptance clock (`acceptedLate`, `reportScoreboard`) |
 | `reportFlow.jsx` | 222 — visual pieces of the Company / Customer machine reports (letterhead, glance tiles, journey ribbon, From → To chips) |
 | `reportMaster.js` | 106 — Report Master: which sections each machine report prints and which roles may open it (stored in settings) |
+| `combinedReport.js` | pure rules of the Combined report for joined machines (2027-01-02, owner 2027-01-01 09:59): members of a joined set, who may open it (Report Master), the PDF name — the small part the button needs |
+| `combinedReportBuild.js` | pure: what the Combined report prints — the joined Trial Certificate printed once (`combinedCertPlan`), the cover facts (`buildCombinedReport`); loads with the report |
+| `CombinedMachineReport.jsx` | the Combined Company / Customer report: one letterhead, the machines in the set, each machine's own report part (`groupPart`) on a new A4 page, the joined certificate once |
+| `joinedReportButtonLazy.jsx` | loads `JoinedReportButton.jsx` on demand (keeps the shared report chunk in budget) |
+| `JoinedReportButton.jsx` | the "Combined report" button in a joined machine's report viewer (Machine Tracker) and its full-screen sheet with Print / PDF; loads the report on demand |
+| `combinedReport.css` | Combined report layout + print rules (each part on a new page; the combined sheet prints alone) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
-`AtoZMachineReport`, `HistoryPage`, `REPORT_LANGS`, `CustomerMachineReport`, `OnHoldReport`, `PendingJobsReport`, `ReportCenterPage`, `machineReportRef`, `printWithTitle`, `RPT_PERIODS`, `rptCompany`
+`AtoZMachineReport`, `HistoryPage`, `REPORT_LANGS`, `CustomerMachineReport`, `OnHoldReport`, `PendingJobsReport`, `ReportCenterPage`, `machineReportRef`, `printWithTitle`, `RPT_PERIODS`, `rptCompany`, `JoinedReportButton`
 
 ## How it plugs into the app
 The screens here are presentational: state and every write (handler) still live in the app shell

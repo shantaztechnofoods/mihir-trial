@@ -38,6 +38,10 @@ export function AtoZMachineReport({
   allUsers = [],
   // 2026-11-04 — who opened the report (printed once, in the closing line).
   generatedBy = "",
+  // 2027-01-02 (owner 2027-01-01 09:59) — one part of the Combined report for joined machines
+  // ({ index, total, hideTrial }): no letterhead, no page frame, no footnote (the combined report
+  // prints those once). null = the normal single-machine report, unchanged.
+  groupPart = null,
 }) {
   // 2026-10-31 — displayed-field toggles from Settings → Report Settings.
   const show = { ...SETTINGS_DEFAULTS.report, ...((settings && settings.report) || {}) };
@@ -45,6 +49,7 @@ export function AtoZMachineReport({
   // sections print. The old toggles (show.showEmployees, show.showChecklists,
   // show.showRatings, show.showPendingJobs) are its defaults until it is saved.
   const master = resolveReportMaster(show);
+  if (groupPart && groupPart.hideTrial) master.sections.company = { ...master.sections.company, trial: false };   // Combined report: the joined certificate prints once, not in each part
   const on = (key) => reportShows(master, "company", key);
   const machine = (machineLog || []).find((m) => String(m.id) === String(machineId)) || null;
   if (!machine) {
@@ -135,7 +140,7 @@ export function AtoZMachineReport({
     : { tone: "ok", word: "Ready for dispatch", sub: `${fmtDT(machine.completedDate) || ""}${openJobs.length ? "" : " · nothing left open"}` };
   const Hdr = () => (
     <div data-report-header>
-      <R4Header company={company} internal refText={reportRef} dateText={fmtD(new Date())}
+      <R4Header noLetterhead={!!groupPart} company={company} internal refText={reportRef} dateText={fmtD(new Date())}
         kindLine="Machine production report · Company full report" kindAttr={{ "data-report-title": "" }}
         machineName={machineName} photoUrl={bom.photoUrl || ""} photoAlt={`${machine.bomKey} machine`}
         idParts={[<>Model <b>{machine.bomKey}</b></>, machine.serialNo ? <>Serial no. <b className="r4-mono">{machine.serialNo}</b></> : null,
@@ -514,12 +519,7 @@ export function AtoZMachineReport({
     </R4Sec>
   );
 
-  return (
-    <div className="mr-doc r4-doc r4-company" data-machine-report>
-      <RptPageStyle page="machine-report" head={`${company.name || RPT_LEGAL_NAME} · Machine production report`} refText={`${reportRef} · Internal`} foot="Generated from ERP records · Confidential, internal use only" />
-      <table className="mr-frame">
-        <thead><tr><td><div className="mr-runhead"><span>{company.name || RPT_LEGAL_NAME} · Machine production report</span><span className="mr-mono">{reportRef}</span></div></td></tr></thead>
-        <tbody><tr><td>
+  const sections = (<>
           <Hdr />
           {on("summary") && <>
             <p className="r4-lead" data-report-lead>{lead}</p>
@@ -534,6 +534,15 @@ export function AtoZMachineReport({
           {on("trial") && <TrialCertificate />}
           {on("attachments") && <AttachmentsList />}
           {on("signatures") && <SignOff />}
+  </>);
+  if (groupPart) return <section className="r4-group-part" data-report-group-part={groupPart.index} data-machine-report-part={machine.id}>{sections}</section>;
+  return (
+    <div className="mr-doc r4-doc r4-company" data-machine-report>
+      <RptPageStyle page="machine-report" head={`${company.name || RPT_LEGAL_NAME} · Machine production report`} refText={`${reportRef} · Internal`} foot="Generated from ERP records · Confidential, internal use only" />
+      <table className="mr-frame">
+        <thead><tr><td><div className="mr-runhead"><span>{company.name || RPT_LEGAL_NAME} · Machine production report</span><span className="mr-mono">{reportRef}</span></div></td></tr></thead>
+        <tbody><tr><td>
+          {sections}
           <div className="mr-footnote" data-report-generated>Generated from ERP records on {fmtDT(new Date())}{generatedBy ? ` by ${generatedBy}` : ""}. Nothing in this report was typed in by hand. Ref {reportRef}.{sum.average !== null && on("ratings") ? ` Average department rating ${Number(sum.average).toFixed(1)} / 5.` : ""}</div>
         </td></tr></tbody>
       </table>

@@ -4,7 +4,7 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
-import { shrinkImageFile } from "../utils/imageResize.js";
+const shrinkImageFile = (file) => import("../utils/imageResize.js").then((m) => m.shrinkImageFile(file), () => file);   // 2027-01-02 (perf, migration 125 PR): the photo shrinker loads on the first upload (own chunk) — keeps the shared App chunk inside its size budget; chunk not loadable → the original file, as shrinkImageFile itself does on any failure
 import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_attachments";

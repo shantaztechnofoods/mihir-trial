@@ -8,7 +8,7 @@ import * as XLSX from "xlsx";
 import {
   normNickname, looseKey, suggestMapping, detectHeaderRowIndex, sheetFromAoa, parseFieldValue, FIELD_BY_KEY,
   buildImportPlan, toRpcRows, buildExportAoa, buildExportMetaAoa, readExportMeta, exportColumns, applyPlanLocal,
-  undoBatchLocal, errorRowsAoa, isItemSheetAdmin, statusFor, chunk, flattenItems,
+  undoBatchLocal, errorRowsAoa, isItemSheetAdmin, statusFor, chunk, flattenItems, bulkNearChoice, nearDuplicateLabel, pinProblemRows,
 } from "../src/modules/item-master/itemSheetIO.js";
 
 const FX = new URL("./fixtures/item-import/", import.meta.url);
@@ -111,12 +111,20 @@ test("inline edit fixes a bad value without re-reading the file", () => {
   assert.equal(p.rows[0].status, "new"); assert.equal(p.rows[0].changes.stock, 12);
 });
 
-test("near-duplicates warn (yellow) and Mark as same turns a new row into an update that sets the nickname", () => {
+test("near-duplicates get the yellow choice (default Add to existing); Create new keeps a new row; Mark as same still sets the nickname", () => {
   const items = { Mechanical: [item({ code: "SSB10", name: "SS Bolt 10", nickname: "" })] };
   const mapping = { 0: "nickname", 1: "stock" };
   const rows = [{ rowNo: 2, cells: ["ss bolt-10", 5] }];
+  // owner 2027-01-02 11:46: default = add to the existing item (no nickname yet → the nickname is written)
   let p = buildImportPlan({ rows, mapping, items });
+  assert.equal(p.rows[0].status, "update");
+  assert.equal(p.rows[0].near.choice, "add");
+  assert.equal(p.rows[0].item.code, "SSB10");
+  assert.deepEqual(p.rows[0].changes, { nickname: "ss bolt-10", stock: 5 });
+  assert.equal(p.rows[0].warnings[0].message, "Looks like existing item SS Bolt 10 (SSB10) — add to it?");
+  p = buildImportPlan({ rows, mapping, items, nearChoice: { 2: "new" } });
   assert.equal(p.rows[0].status, "new");
+  assert.equal(p.rows[0].near.choice, "new");
   assert.equal(p.rows[0].warnings.length, 1);
   assert.equal(p.rows[0].candidate.code, "SSB10");
   p = buildImportPlan({ rows, mapping, items, sameAs: { 2: "id-SSB10" } });
@@ -126,6 +134,74 @@ test("near-duplicates warn (yellow) and Mark as same turns a new row into an upd
   const q = buildImportPlan({ rows: [{ rowNo: 2, cells: ["SS Bolt 10", 1] }, { rowNo: 3, cells: ["ss bolt-10", 2] }], mapping, items: {} });
   assert.deepEqual(q.rows.map((r) => r.status), ["new", "new"]);
   assert.equal(q.rows[1].warnings.length, 1);
+});
+
+// ── near-duplicate choice (owner 2027-01-02 11:46: "ha aapki vaja sahi he is se duplicate item nai banegi …") ──
+test("near-duplicate choice: matching rules (loose nickname, or a no-nickname item's name; never a different nickname / digits)", () => {
+  const items = { Mechanical: [
+    item({ code: "SSB10", name: "Stainless bolt 10mm", nickname: "SS Bolt 10" }),
+    item({ code: "W25", name: "Wire 25 sqmm", nickname: "Wire 25" }),
+    item({ code: "GB", name: "Gear Box 40", nickname: "" }),
+    item({ code: "MOT", name: "Motor 1HP", nickname: "Motor Big" }),
+  ] };
+  const mapping = { 0: "nickname", 1: "name", 2: "stock" };
+  const p = buildImportPlan({ rows: [
+    { rowNo: 2, cells: ["ss_bolt-10", "", 4] },     // loose nickname → SSB10
+    { rowNo: 3, cells: ["Wire 2.5", "", 1] },       // digits differ → no near-duplicate
+    { rowNo: 4, cells: ["GBX-40", "Gear Box 40", ""] },   // no nickname yet, same name → GB
+    { rowNo: 5, cells: ["Motor Small", "Motor 1HP", 2] },  // same name but the item HAS another nickname → old warning only
+  ], mapping, items });
+  const by = new Map(p.rows.map((r) => [r.rowNo, r]));
+  assert.equal(by.get(2).near.item.code, "SSB10"); assert.equal(by.get(2).status, "update");
+  assert.equal(by.get(3).near, undefined); assert.equal(by.get(3).status, "new");
+  assert.equal(by.get(4).near.item.code, "GB"); assert.equal(by.get(4).status, "update");
+  assert.deepEqual(by.get(4).changes, { nickname: "GBX-40" });   // same name → only the nickname is written
+  assert.equal(by.get(5).near, undefined); assert.equal(by.get(5).status, "new"); assert.equal(by.get(5).candidate.code, "MOT");
+  assert.match(by.get(5).warnings[0].message, /mark as same/);
+  assert.equal(p.counts.near, 2); assert.equal(p.counts.nearAdd, 2);
+  assert.equal(nearDuplicateLabel(items.Mechanical[0]), "SS Bolt 10 (SSB10)");
+  // the yellow row sits with the other rows to check (after errors, before plain rows)
+  assert.deepEqual(pinProblemRows(p.rows).map((r) => r.rowNo), [2, 4, 5, 3]);
+});
+
+test("near-duplicate choice → commit payload: Add = update of that item id (only mapped non-empty cells, ERP nickname kept); Create new = create", () => {
+  const items = { Mechanical: [item({ id: "11111111-1111-1111-1111-111111111111", code: "SSB10", name: "SS Bolt 10", nickname: "SS Bolt 10", stock: 3, min: 7, unit: "Nos" })] };
+  const mapping = { 0: "nickname", 1: "stock", 2: "min", 3: "unit" };
+  const rows = [{ rowNo: 2, cells: ["ss bolt-10", 5, "", "Nos"] }];
+  const add = buildImportPlan({ rows, mapping, items });
+  assert.equal(add.canApply, true);
+  assert.deepEqual(toRpcRows(add), [{ row_no: 2, action: "update", item_id: "11111111-1111-1111-1111-111111111111", item_code: "SSB10", changes: { stock: 5 }, expected_stock: 3 }]);
+  // local apply: the existing item changes, no new item, nickname spelling kept, empty min cell keeps 7
+  const { grouped } = applyPlanLocal(items, add, { batchId: "n1" });
+  const flat = flattenItems(grouped);
+  assert.equal(flat.length, 1); assert.equal(flat[0].stock, 5); assert.equal(flat[0].min, 7); assert.equal(flat[0].nickname, "SS Bolt 10");
+  const mk = buildImportPlan({ rows, mapping, items, nearChoice: { 2: "new" } });
+  assert.equal(mk.canApply, true);
+  assert.deepEqual(toRpcRows(mk), [{ row_no: 2, action: "create", item_id: null, item_code: null, changes: { nickname: "ss bolt-10", stock: 5, unit: "Nos" }, expected_stock: null }]);
+  assert.equal(flattenItems(applyPlanLocal(items, mk, { batchId: "n2" }).grouped).length, 2);
+});
+
+test("near-duplicate choice: Create new refused when the exact nickname is taken (archived); bulk Add all / Create all new; two rows onto one item", () => {
+  const items = { Mechanical: [item({ code: "SSB10", name: "SS Bolt 10", nickname: "SS Bolt 10" }), item({ code: "NUT8", name: "Nut M8", nickname: "Nut M8" })] };
+  const archived = [{ item: { code: "OLD9", name: "Old bolt", nickname: "ss bolt-10" } }];
+  const mapping = { 0: "nickname", 1: "stock" };
+  const rows = [{ rowNo: 2, cells: ["ss bolt-10", 5] }, { rowNo: 3, cells: ["nut-m8", 1] }];
+  const p = buildImportPlan({ rows, mapping, items, archived, nearChoice: { 2: "new", 3: "new" } });
+  const r2 = p.rows[0], r3 = p.rows[1];
+  assert.match(r2.near.createBlocked, /^Create new is not possible: nickname "ss bolt-10" already belongs to an archived item Old bolt/);
+  assert.equal(r2.near.choice, "add"); assert.equal(r2.status, "update");   // the refused "new" falls back to add
+  assert.equal(r3.near.choice, "new"); assert.equal(r3.status, "new"); assert.equal(r3.near.createBlocked, "");
+  // bulk: Create all new skips the blocked row; Add all = back to the default
+  assert.deepEqual(bulkNearChoice(p, "new"), { 3: "new" });
+  assert.deepEqual(bulkNearChoice(p, "add"), {});
+  const back = buildImportPlan({ rows, mapping, items, archived, nearChoice: bulkNearChoice(p, "add") });
+  assert.deepEqual(back.rows.map((r) => r.status), ["update", "update"]);
+  // two file rows that both look like the same item: the second one must be fixed (choose Create new or skip)
+  const two = buildImportPlan({ rows: [{ rowNo: 2, cells: ["ss bolt-10", 5] }, { rowNo: 3, cells: ["SS_Bolt_10", 6] }], mapping, items });
+  assert.deepEqual(two.rows.map((r) => r.status), ["update", "error"]);
+  assert.equal(two.canApply, false);
+  const fixed = buildImportPlan({ rows: [{ rowNo: 2, cells: ["ss bolt-10", 5] }, { rowNo: 3, cells: ["SS_Bolt_10", 6] }], mapping, items, nearChoice: { 3: "new" } });
+  assert.deepEqual(fixed.rows.map((r) => r.status), ["update", "new"]);
 });
 
 test("a code in the file never changes an existing item's code (warning only)", () => {
@@ -253,12 +329,16 @@ test("fixture minstock_update_200.xlsx: only Minimum Stock changes; no stock cha
   assert.equal(plan.rows.every((r) => !("stock" in r.changes) || r.status === "new"), true);
   for (const r of plan.rows.filter((x) => x.status === "update")) assert.deepEqual(Object.keys(r.changes), ["min"]);
   for (const n of [48, 102, 131, 143, 153, 179, 191, 196, 197, 198]) assert.equal(plan.rows.find((r) => r.rowNo === n).status, "nochange");
-  // 5 UPPER / spaced spellings match exactly; 5 dash spellings are near-duplicates (New + Mark as same)
-  assert.equal(plan.counts.update, 195); assert.equal(plan.counts.nochange, 10);
-  const dash = plan.rows.filter((r) => r.status === "new" && r.candidate);
+  // 5 UPPER / spaced spellings match exactly; 5 dash spellings are near-duplicates → added to the existing item by
+  // default (owner 2027-01-02 11:46), the ERP nickname spelling kept; "Create all new" turns them back into New rows
+  assert.equal(plan.counts.update, 200); assert.equal(plan.counts.nochange, 10); assert.equal(plan.counts.near, 5);
+  assert.equal(plan.rows.filter((r) => r.near).every((r) => r.status === "update" && !("nickname" in r.changes)), true);
+  const allNew = buildImportPlan({ rows: planFor(readAoa("minstock_update_200.xlsx")).sheet.rows, mapping: { 0: "nickname", 1: "min" }, items, nearChoice: bulkNearChoice(plan, "new") });
+  assert.equal(allNew.counts.update, 195); assert.equal(allNew.counts.nearNew, 5);
+  const dash = allNew.rows.filter((r) => r.status === "new" && r.candidate);
   assert.equal(dash.length, 5);
   const sameAs = Object.fromEntries(dash.map((r) => [r.rowNo, r.candidate.id || r.candidate.code]));
-  const fixed = buildImportPlan({ rows: planFor(readAoa("minstock_update_200.xlsx")).sheet.rows, mapping: { 0: "nickname", 1: "min" }, items, sameAs });
+  const fixed = buildImportPlan({ rows: planFor(readAoa("minstock_update_200.xlsx")).sheet.rows, mapping: { 0: "nickname", 1: "min" }, items, sameAs, nearChoice: bulkNearChoice(plan, "new") });
   assert.equal(fixed.counts.update, 200); assert.equal(fixed.counts.new, 2);
   // apply: stock of every item unchanged
   const before = new Map(flattenItems(items).map((i) => [i.code, i.stock]));

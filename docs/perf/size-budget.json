@@ -61,6 +61,16 @@
    "raw": 5854,
    "gz": 3243
   },
+  "chunk:JoinedReportButton": {
+   "kind": "shared",
+   "raw": 7363,
+   "gz": 3805
+  },
+  "chunk:MachineReports": {
+   "kind": "shared",
+   "raw": 83977,
+   "gz": 24429
+  },
   "chunk:MoreRowsNote": {
    "kind": "shared",
    "raw": 2428,
@@ -471,6 +481,11 @@
    "raw": 7862,
    "gz": 4426
   },
+  "src/app/loginWarm.js": {
+   "kind": "page",
+   "raw": 3106,
+   "gz": 2120
+  },
   "src/auth/sessionRecovery.js": {
    "kind": "page",
    "raw": 4760,
@@ -761,6 +776,11 @@
    "raw": 6840,
    "gz": 3276
   },
+  "src/modules/machine-tracker/oneSave.js": {
+   "kind": "page",
+   "raw": 20149,
+   "gz": 7539
+  },
   "src/modules/machine-tracker/pullBackJobs.js": {
    "kind": "page",
    "raw": 2719,
@@ -810,6 +830,16 @@
    "kind": "page",
    "raw": 34967,
    "gz": 10692
+  },
+  "src/modules/reports/CombinedMachineReport.jsx": {
+   "kind": "page",
+   "raw": 10809,
+   "gz": 4759
+  },
+  "src/modules/reports/CombinedMachineReport.jsx.css": {
+   "kind": "page-css",
+   "raw": 2099,
+   "gz": 1470
   },
   "src/modules/reports/index.js": {
    "kind": "page",
@@ -960,6 +990,11 @@
    "kind": "page",
    "raw": 3532,
    "gz": 2341
+  },
+  "src/utils/imageResize.js": {
+   "kind": "page",
+   "raw": 3696,
+   "gz": 2322
   },
   "src/utils/scrollReveal.js": {
    "kind": "page",

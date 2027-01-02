@@ -17,6 +17,7 @@ import React from "react";
 import { sameId } from "../../utils/sameId.js";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { RPT_PERIODS } from "../reports/index.js";
+import { JoinedReportButton } from "../reports/index.js";   // 2027-01-02 (owner 2027-01-01 09:59): Combined report for joined machines
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";
 import { settleSave } from "./mtReliability.js";
 import { jobRaisedLine, jobDoneLine } from "./jobWho.js";   // 2027-01-01 18:39 (owner): who called an issue and who completed it
@@ -83,6 +84,7 @@ export function MachineReportSheet({ allUsers, attachments, auditLog, bomDefs, c
             <div className="text-[13px] font-black truncate flex-1 min-w-0" style={{ color: "var(--text-strong)" }}>
               Machine report{(() => { const m = machineLog.find((x) => sameId(x.id, reportMachineId)); return m ? ` · ${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}` : ""; })()}
             </div>
+            {(() => { const m = machineLog.find((x) => sameId(x.id, reportMachineId)); return m && m.trialGroupId ? <JoinedReportButton kind="company" machine={m} machineLog={machineLog} settings={settings} currentUser={currentUser} bomDefs={bomDefs} handovers={handovers} pendingHandoverItems={pendingHandoverItems} deptRatings={deptRatings} checklistResponses={checklistResponses} outwardLog={outwardLog} items={items} attachments={attachments} auditLog={auditLog} allUsers={allUsers} /> : null; })()}
             <button type="button" data-report-print onClick={printMachineReport}
                     className="h-9 px-3 rounded-lg text-[12px] font-black text-white flex items-center gap-1.5"
                     style={{ background: "#2640B0" }}>🖨 <span className="hidden sm:inline">Print / PDF</span></button>
@@ -134,6 +136,7 @@ export function ReportDocSheet({ allUsers, attachments, auditLog, bomDefs, check
                   </label>
                 </>
               )}
+              {(reportDoc.kind === "customer" || reportDoc.kind === "company") && m && m.trialGroupId && <JoinedReportButton kind={reportDoc.kind} machine={m} machineLog={machineLog} settings={settings} currentUser={currentUser} bomDefs={bomDefs} handovers={handovers} pendingHandoverItems={pendingHandoverItems} deptRatings={deptRatings} checklistResponses={checklistResponses} outwardLog={outwardLog} items={items} attachments={attachments} auditLog={auditLog} allUsers={allUsers} />}
               <button type="button" data-report-doc-print onClick={printReportDoc}
                       className="h-9 px-3 rounded-lg text-[12px] font-black text-white flex items-center gap-1.5"
                       style={{ background: "#2640B0" }}>Print / PDF</button>

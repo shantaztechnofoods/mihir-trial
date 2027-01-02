@@ -219,3 +219,6 @@ export async function createResponse(r) {
   if (error) { console.error("[checklists:response] failed", error); return { success: false, error: error.message }; }
   return { success: true, response: rFrom(data) };
 }
+
+// 2027-01-01 (owner 16:08, migration 125): the same row shapes for the one-call Accept / Finish & Transfer (machine-tracker/oneSave.js).
+export { rTo as checklistResponseToRow, rFrom as checklistResponseFromRow };
