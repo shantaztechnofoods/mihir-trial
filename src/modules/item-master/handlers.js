@@ -9,6 +9,7 @@ import { generateItemCode, fillBlankItemFields, reclassifyItemRows, mergeItemLis
 import { isStaleList } from "../../utils/fetchAll.js";
 import { settle } from "../../utils/settle.js";
 import { makeInFlight } from "../../utils/inFlight.js";
+import { newPlaceholderCode, UNCATEGORISED } from "../../utils/itemCode.js";   // owner 2027-01-02 16:36 / 16:46: no guessed code / category
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
@@ -285,14 +286,16 @@ export function createItemMasterHandlers(shell) {
           // New item — defaults already in the row from mapRow. Auto-gen code
           // only when HSN was blank, and ensure it's unique against state + this
           // batch's prior auto-gens.
-          const category = row.category || "Mechanical";
-          const code     = ensureUniqueCode(row.code || generateItemCode(row.name));
+          // owner 2027-01-02 16:36 / 16:46: nothing guessed — no code → a "No code yet" placeholder (never a code
+          // made from the name), no category → "Uncategorised", no unit → blank
+          const category = row.category || UNCATEGORISED;
+          const code     = row.code ? ensureUniqueCode(row.code) : newPlaceholderCode(usedCodes);
           const stock    = Number(row.stock) || 0;
           const min      = Number(row.min)   || 0;
           const newItem = {
             code,
             name:             row.name,
-            unit:             row.unit || "Nos",
+            unit:             row.unit || "",
             location:         row.location || "",
             stock, min, max: 0,
             status:           recomputeStatus(stock, min),

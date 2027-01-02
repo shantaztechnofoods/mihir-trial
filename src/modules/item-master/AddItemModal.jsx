@@ -10,6 +10,7 @@ import { Btn, SaveLabel, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { VENDOR_ROLES, vendorRankShort, vendorRankLabel, vendorRoleOptionLabel } from "../../utils/vendorPreference.js";
 import { useRowKeys } from "../../shared/rowKeys.js";
+import { isPlaceholderCode, NO_CODE_LABEL } from "../../utils/itemCode.js";   // owner 2027-01-02 16:36: "No code yet"
 
 // ─── ADD ITEM MODAL ───────────────────────────────────────────────────────────
 
@@ -33,9 +34,12 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
     return [];
   };
 
+  // owner 2027-01-02 16:36: an imported item may have no code yet (placeholder) — the field starts empty, may stay
+  // empty (the placeholder is kept), and typing a code sets the real one.
+  const noCodeYet = isEdit && isPlaceholderCode(initialValues.code);
   const [form, setForm] = useState(() => isEdit ? {
     name:                initialValues.name,
-    code:                initialValues.code,
+    code:                noCodeYet ? "" : initialValues.code,
     stock:               String(initialValues.stock),
     min:                 String(initialValues.min),
     machine:             initialValues.machine || "Mechanical",
@@ -164,7 +168,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
   const validate = () => {
     const e = {};
     if (!form.name.trim())                               e.name  = "Item name is required";
-    if (!form.code.trim())                               e.code  = "Item code is required";
+    if (!form.code.trim()) { if (!noCodeYet)             e.code  = "Item code is required"; }
     // Item codes are unique. Local mode saved a second item with the same
     // code; Supabase answered with a raw "duplicate key" alert after Save.
     else {
@@ -203,7 +207,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
     setSaving(true);
     savingRef.current = true;
     Promise.resolve(onSave(form.machine, {
-      code:             form.code.toUpperCase().trim(),
+      code:             noCodeYet && !form.code.trim() ? initialValues.code : form.code.toUpperCase().trim(),
       name:             form.name.trim(),
       unit:             form.unit || "Nos",
       location:         form.location.trim(),
@@ -307,10 +311,10 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
               {errors.name && <div className="text-[10px] text-red-600 mt-1.5">{errors.name}</div>}
             </div>
             <div>
-              <Label id="item-item-code" text="Item Code" req />
+              <Label id="item-item-code" text="Item Code" req={!noCodeYet} />
               <input aria-labelledby="item-item-code" ref={codeRef} value={form.code} onChange={(e) => set("code", e.target.value)}
-                     onKeyDown={onEnter(stockRef)}
-                     placeholder="e.g. OIL-HYD46" className={inp(errors.code)} />
+                     onKeyDown={onEnter(stockRef)} data-testid="item-code-input"
+                     placeholder={noCodeYet ? `${NO_CODE_LABEL} — type the real code` : "e.g. OIL-HYD46"} className={inp(errors.code)} />
               {errors.code && <div className="text-[10px] text-red-600 mt-1.5">{errors.code}</div>}
             </div>
           </div>

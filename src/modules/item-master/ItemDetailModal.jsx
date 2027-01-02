@@ -10,6 +10,7 @@ import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { stockCorrectionPreview } from "./stockCorrection.js";
 import { monthKeyOf, compareDateDesc, displayItemDate, inCustomDayRange } from "./itemDates.js";
 import { mergeItemHistory } from "./itemHistory.js";
+import { displayItemCode, NO_CODE_LABEL } from "../../utils/itemCode.js";   // owner 2027-01-02 16:36: "No code yet"
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fetchItemHistory } from "../../stores/itemsStore.js";
 import { vendorRankLabel } from "../../utils/vendorPreference.js";
@@ -130,7 +131,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               <div className="text-[15px] font-semibold text-slate-900 leading-snug truncate">{item.name}</div>
               {item.nickname ? <div className="text-[12px] font-semibold text-slate-600 truncate" data-testid="item-nickname">Nickname: {item.nickname}</div> : null}
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                <span className="text-[10px] font-mono font-bold text-blue-400">{item.code}</span>
+                <span className="text-[10px] font-mono font-bold text-blue-400">{displayItemCode(item.code) || NO_CODE_LABEL}</span>
                 <span className="text-slate-700">·</span>
                 <StatusBadge status={item.status} />
                 <span className="text-slate-700">·</span>
@@ -211,7 +212,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
           {/* Details grid */}
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label: "Item Code",        value: item.code,              mono: true  },
+              { label: "Item Code",        value: displayItemCode(item.code) || NO_CODE_LABEL, mono: !!displayItemCode(item.code) },
               { label: "Category",         value: category                            },
               { label: "Min Stock",        value: `${item.min} ${item.unit}`, mono: true },
               { label: "Last Updated",     value: lastUpdated                         },

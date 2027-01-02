@@ -101,7 +101,8 @@ const lt1 = await maxLong(p);
 let items = await allItems(p);
 ok("Item Master now holds 5000 + 1 items", items.length === 5001, String(items.length));
 const sample = items.find((i) => i.nickname && i.stock === 0);
-ok("empty stock → 0, unit blank, code = nickname", !!sample && sample.unit === "" && sample.code === sample.nickname);
+// owner 2027-01-02 16:36: nothing guessed — no Code → "No code yet" placeholder (never the nickname), no Category → Uncategorised
+ok("empty stock → 0, unit blank, code = a No-code-yet placeholder (not the nickname), category Uncategorised", !!sample && sample.unit === "" && /^NC-[0-9A-Z]{10}$/.test(sample.code) && sample.code !== sample.nickname && sample.category === "Uncategorised", JSON.stringify({ c: sample?.code, cat: sample?.category }));
 const hist = items.find((i) => i.nickname && i.stock > 0);
 ok("opening stock recorded in history", hist?.history?.[0]?.event === "Opening stock");
 const audit = (await ls(p, "erp_audit")) || [];
@@ -251,6 +252,57 @@ await closeDialog(p);
   await p.locator('[data-testid="item-import-undo"]').click(); await settle(p, 1200);
   after9 = await allItems(p);
   ok("undo (24 h) restores the existing item's stock", after9.find((i) => i.code === ia.code)?.stock === ia.stock);
+  await closeDialog(p);
+}
+
+// ── (10) no guessed fields (owner 2027-01-02 16:27 / 16:36): a Nickname + Stock file says plainly what new items get;
+// they show "No code yet" / Uncategorised; a later file WITH Code / Item Name / Category fills them by nickname ──
+{
+  const nicks = ["NG Pump Seal 1", "NG Pump Seal 2", "NG Pump Seal 3"];
+  await importFile(p, toXlsx([["Nickname", "Stock"], ...nicks.map((n, i) => [n, i + 1])]), { name: "items-nick-stock.xlsx", expect: { label: "nickname + stock only", text: "3 new · 0 will change · 0 need fixing" } });
+  const def = (await p.locator('[data-testid="item-import-defaults"]').innerText()).replace(/\s+/g, " ");
+  ok("preview says plainly: 3 new items — no Code in file: No code yet; no Category: Uncategorised", def.startsWith('3 new items — no Code in file: they will show "No code yet"; no Category: "Uncategorised"'), def);
+  await p.screenshot({ path: `${shots}/item-import-no-guess-1366.png` });
+  const a10 = await apply(p);
+  ok("nickname + stock import applied: Created 3", /Created: 3/.test(a10.result), a10.result);
+  await closeDialog(p);
+  let all10 = await allItems(p);
+  const ng = all10.filter((i) => nicks.includes(i.nickname));
+  ok("new items: placeholder codes (never the nickname), Uncategorised, name = nickname, unit blank", ng.length === 3 && ng.every((i) => /^NC-[0-9A-Z]{10}$/.test(i.code) && i.category === "Uncategorised" && i.name === i.nickname && i.unit === ""), JSON.stringify(ng.map((i) => [i.code, i.category])));
+  ok("no item got the guessed category Mechanical from this import", !all10.some((i) => nicks.includes(i.nickname) && i.category === "Mechanical"));
+  // Item Master: search by nickname finds the item, the Code column says "No code yet"
+  await p.getByLabel("Search items").fill("NG Pump Seal 1"); await settle(p, 800);
+  const codeCell = (await p.locator("tbody tr td.im-c-code").first().innerText().catch(() => "")).trim();
+  ok("Item Master list: searchable by nickname, Code shows No code yet", codeCell === "No code yet", codeCell);
+  await p.screenshot({ path: `${shots}/item-master-no-code-yet-1366.png` });
+  await p.getByLabel("Search items").fill(""); await settle(p, 400);
+  // export writes an empty Code cell for them
+  await p.getByRole("button", { name: "Export", exact: true }).click(); await settle(p, 600);
+  await p.locator('[data-testid="item-export-preset-stock"]').click();
+  const dl10 = p.waitForEvent("download");
+  await p.locator('[data-testid="item-export-run"]').click();
+  const e10 = aoaOf(await readDownload(await dl10)); const cc = e10[0].indexOf("Code");
+  const r10 = e10.find((r) => r[0] === nicks[0]);
+  ok("export: a No-code-yet item has an empty Code cell", cc > 0 && r10 && r10[cc] === "", JSON.stringify(r10));
+  // later file with Code / Item Name / Category, matched by nickname → fills them (3 will change)
+  await importFile(p, toXlsx([["Nickname", "Code", "Item Name", "Category"], ...nicks.map((n, i) => [n.toLowerCase(), `PS-${i + 1}`, `Pump seal size ${i + 1}`, "Seals"])]), { name: "fill-codes.xlsx", expect: { label: "later import fills code / name / category", text: "0 new · 3 will change · 0 need fixing" } });
+  ok("preview shows Code: No code yet → PS-1", (await p.locator('[data-testid="item-import-rows"]').innerText()).includes("Code: No code yet → PS-1"));
+  const f10 = await apply(p);
+  ok("fill import applied: Updated 3", /Updated: 3/.test(f10.result), f10.result);
+  all10 = await allItems(p);
+  ok("codes, names and category filled by nickname", nicks.every((n, i) => { const it = all10.find((x) => x.nickname === n); return it && it.code === `PS-${i + 1}` && it.name === `Pump seal size ${i + 1}` && it.category === "Seals"; }), JSON.stringify(all10.filter((x) => nicks.includes(x.nickname)).map((x) => [x.code, x.name, x.category])));
+  await p.locator('[data-testid="item-import-undo"]').click(); await settle(p, 1200);
+  all10 = await allItems(p);
+  ok("undo of the fill puts No code yet / Uncategorised back", all10.filter((x) => nicks.includes(x.nickname)).every((x) => /^NC-/.test(x.code) && x.category === "Uncategorised"));
+  await closeDialog(p);
+  // audit: two columns that look like Stock → the compact check names the ignored one; an HSN column is not mapped
+  await p.getByRole("button", { name: "Import", exact: true }).click(); await settle(p, 800);
+  await p.locator('[data-testid="item-import-file"]').setInputFiles({ name: "two-stock.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: toXlsx([["Nickname", "HSN Code", "Opening Stock", "Closing Stock"], ["NG Pump Seal 1", "8484", 1, 2]]) });
+  await p.locator('[data-testid="item-import-mapping"]').waitFor({ timeout: 20000 });
+  const conf = (await p.locator('[data-testid="item-import-map-conflict"]').allInnerTexts()).join(" | ");
+  const pairs = (await p.locator('[data-testid="item-import-map-summary"]').innerText()).replace(/\s+/g, " ");
+  ok("compact check names the second Stock column (used / ignored)", conf.includes('Two columns look like Stock: "Opening Stock" is used, "Closing Stock" is ignored'), conf);
+  ok("HSN Code is not mapped to Code", !pairs.includes("HSN Code →"), pairs);
   await closeDialog(p);
 }
 
