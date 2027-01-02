@@ -61,7 +61,10 @@ test("App wiring: page-level gates use canOpenPage; embedded gates stay on canVi
   assert.match(APP, /navItems\.filter\(\(item\) => canOpenPage\(item\.id\)\)\.length > 1/, "phone tab bar");
   assert.match(APP, /const firstAllowed = navItems\.find\(\(item\) => canOpenPage\(item\.id\)\)/, "redirect");
   // BOM issue inside Machine Tracker must never depend on the Outward module switch.
-  assert.match(APP, /bomSection=\{canView\("outward"\) && canDo\("outward", "bom"\) \? <OutwardPage \{\.\.\.outwardPageProps\} embedded \/> : null\}/);
+  // 2027-01-02 (owner 13:32, dead buttons): nor on the Outward PAGE right — the issue right decides, else a
+  // department head's enabled "+ Fill Rack" did nothing (tests/deadButtons0102.test.mjs, tests/e2e/dead-buttons.mjs).
+  assert.match(APP, /bomSection=\{canDo\("outward", "bom"\) \? <OutwardPage \{\.\.\.outwardPageProps\} embedded \/> : null\}/);
+  assert.doesNotMatch(APP, /bomSection=\{canView\("outward"\)/);
   assert.doesNotMatch(APP, /bomSection=\{canOpenPage/);
   // Machine Tracker gets the raw role check (its 📄 Reports menu is canView("reports")).
   assert.match(APP, /<MachinePage[^\n]*canView=\{canView\}/);

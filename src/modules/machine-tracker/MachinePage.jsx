@@ -32,6 +32,7 @@ import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx"; imp
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhoto } from "./lazyFinishPhoto.jsx";   // 2026-12-18 (owner item 4, 11:13): optional photo at Finish & Transfer (loads on demand)
 import { importWithReload } from "../../utils/lazyImport.js";
+import { STEP_EMPTY } from "./stepEmpty.js";   // 2027-01-02 (owner 13:32): an empty route step says why on tap
 // 2026-12-31: "My Dashboard" (opened by a tap, read-only) loads in its own chunk — room in the tracker chunk for the Sonu rack cards
 const StaffMyDashLazy = React.lazy(() => importWithReload(() => import("./StaffMyDashboard.jsx")).then((m) => ({ default: m.StaffMyDashboard })));
 const StaffMyDashboard = (p) => <React.Suspense fallback={null}><StaffMyDashLazy {...p} /></React.Suspense>;
@@ -2215,7 +2216,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ];
           const canActOn = { rack: (canTakeFromRack && canAccept) || rackForMe.some(deptTake.mayTake), accept: canAccept, work: true };   // 2027-01-01 (owner 09:43): the department takes from the rack itself
           const nowStep = (route.find((r) => r.key !== "send" && r.n > 0 && canActOn[r.key]) || route.find((r) => r.n > 0) || route[3]).key;
-          const goStep = (sec) => { try { document.querySelector(`[data-staff-section='${sec}']`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } };
+          const goStep = (sec) => { try { const el = document.querySelector(`[data-staff-section='${sec}']`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); else showToast(sec, STEP_EMPTY[sec] || "Nothing here right now."); } catch { /* ignore */ } };   // 2027-01-02 (owner 13:32): a step whose list is empty (no section drawn) said nothing on tap — now it says why
           // No department: say so and show nothing else. A Store Manager still
           // keeps the BOM section above when the role may issue a BOM.
           if (isStoreDesk) return <StoreDeskView machineLog={machineLog} handovers={handovers} jobs={pendingHandoverItems} items={items} onIssue={onIssuePendingPart} users={allUsers} onReceive={onReceivePendingItem} canDo={canDo} onToast={showToast} onOpenPending={canView("pending") ? () => onNavigate("pending") : null} currentUser={currentUser} isLate={todayLate} timerOf={deptTimerOf} SerialsButton={MachineSerialsButton} serialData={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrectSerial={onCorrectCriticalSerial} onAddSerial={onAddCriticalSerial} canAddPending={dbUnscopedBy(canDo)} onAddPending={onRaisePendingItem ? (m, o = {}) => { setRaiseModal({ machine: m, from: "Stores", viaStore: !!o.viaStore }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); } : null} />;   // 2027-01-01 (owner 09:54): store desk Work to complete + department dashboard (StoreDeskMore.jsx)
