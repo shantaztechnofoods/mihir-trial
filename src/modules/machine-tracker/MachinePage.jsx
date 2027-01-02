@@ -32,6 +32,7 @@ import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx"; imp
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhoto } from "./lazyFinishPhoto.jsx";   // 2026-12-18 (owner item 4, 11:13): optional photo at Finish & Transfer (loads on demand)
 import { importWithReload } from "../../utils/lazyImport.js";
+import { STEP_EMPTY } from "./stepEmpty.js";   // 2027-01-02 (owner 13:32): an empty route step says why on tap
 // 2026-12-31: "My Dashboard" (opened by a tap, read-only) loads in its own chunk — room in the tracker chunk for the Sonu rack cards
 const StaffMyDashLazy = React.lazy(() => importWithReload(() => import("./StaffMyDashboard.jsx")).then((m) => ({ default: m.StaffMyDashboard })));
 const StaffMyDashboard = (p) => <React.Suspense fallback={null}><StaffMyDashLazy {...p} /></React.Suspense>;
@@ -53,7 +54,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { readMtView, saveMtView } from "../../utils/mtViewMemory.js";   // 2026-12-26 (owner 2026-12-25 16:49): MT keeps its place for the session (display only)
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
-import { RaiseIssueModal } from "./raiseIssueLazy.jsx"; import { FillSlotModal, StartProdModal } from "./StartProductionModals.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap)
+import { RaiseIssueModal } from "./raiseIssueLazy.jsx"; import { FillSlotModal, StartProdModal } from "./startProductionLazy.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap); 2027-01-02: on demand (size budget)
 import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
@@ -90,6 +91,7 @@ import { DispatchButton, DispatchPanel, isDispatched, mayDispatch, openDispatchS
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
+import { PH_TOP_RACK_SEND } from "./prodHeadTidy.js";   // 2027-01-02 (owner 13:32): no duplicate Send to Mechanical at the Production Head's top
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx"; import { ALL_DEPTS, activeViewList, deptCounts, withDeptHeadings, activeBreakdown } from "./activeGroups.js"; import { isReadyNow } from "../../utils/readyRule.js"; import { formatReadyDate } from "../../utils/readyDate.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
@@ -2215,7 +2217,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ];
           const canActOn = { rack: (canTakeFromRack && canAccept) || rackForMe.some(deptTake.mayTake), accept: canAccept, work: true };   // 2027-01-01 (owner 09:43): the department takes from the rack itself
           const nowStep = (route.find((r) => r.key !== "send" && r.n > 0 && canActOn[r.key]) || route.find((r) => r.n > 0) || route[3]).key;
-          const goStep = (sec) => { try { document.querySelector(`[data-staff-section='${sec}']`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } };
+          const goStep = (sec) => { try { const el = document.querySelector(`[data-staff-section='${sec}']`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); else showToast(sec, STEP_EMPTY[sec] || "Nothing here right now."); } catch { /* ignore */ } };   // 2027-01-02 (owner 13:32): a step whose list is empty (no section drawn) said nothing on tap — now it says why
           // No department: say so and show nothing else. A Store Manager still
           // keeps the BOM section above when the role may issue a BOM.
           if (isStoreDesk) return <StoreDeskView machineLog={machineLog} handovers={handovers} jobs={pendingHandoverItems} items={items} onIssue={onIssuePendingPart} users={allUsers} onReceive={onReceivePendingItem} canDo={canDo} onToast={showToast} onOpenPending={canView("pending") ? () => onNavigate("pending") : null} currentUser={currentUser} isLate={todayLate} timerOf={deptTimerOf} SerialsButton={MachineSerialsButton} serialData={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrectSerial={onCorrectCriticalSerial} onAddSerial={onAddCriticalSerial} canAddPending={dbUnscopedBy(canDo)} onAddPending={onRaisePendingItem ? (m, o = {}) => { setRaiseModal({ machine: m, from: "Stores", viaStore: !!o.viaStore }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); } : null} />;   // 2027-01-01 (owner 09:54): store desk Work to complete + department dashboard (StoreDeskMore.jsx)
@@ -2309,7 +2311,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               })()}
 
               {/* Production Head: machines assembled on the rack, waiting to be sent on */}
-              {isProdHead && (
+              {isProdHead && PH_TOP_RACK_SEND && (   /* 2027-01-02 (owner 13:32): off — he sends from the Rack View below (prodHeadTidy.js) */
                 <Section title="Awaiting release from rack" count={awaitingRelease.length} hint="assembled — send to the next department">
                   {awaitingRelease.length === 0 && <Empty text="Nothing is waiting on the rack." />}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -2550,7 +2552,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             </div>
           );
         }} />}
-        {staffMode && <DispatchPanel machineLog={machineLog} api={dispatchApi} staff />}{/* 2026-12-18 (owner 11:18): Ready to dispatch + Dispatched, only for a login with machines.dispatch */}
+        {staffMode && <DispatchPanel machineLog={machineLog} api={dispatchApi} staff onReport={canOpenRep("company") ? (m) => openReport("company", m.id) : canOpenRep("customer") ? (m) => openReport("customer", m.id) : null} onCertificate={(m) => setTrialCertViewModal(m)} />}{/* 2026-12-18 (owner 11:18): Ready to dispatch + Dispatched, only for a login with machines.dispatch */}
 
         {/* ── Pending Jobs (2026-10-30) ──
             Every unfinished job and missing part, grouped by machine and serial

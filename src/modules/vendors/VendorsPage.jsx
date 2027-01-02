@@ -35,6 +35,14 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
   const [profileVendor, setProfileVendor] = useState(null);
   const [toast,         setToast]         = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  // 2027-01-02 (owner 13:32, dead buttons audit): the Archive vendor confirm did not close on Escape (every other
+  // vendor dialog does: VendorModal, VendorImportModal). Cancel / tap outside still close it, as before.
+  useEffect(() => {
+    if (!confirmDelete) return undefined;
+    const h = (e) => { if (e.key === "Escape") setConfirmDelete(null); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [confirmDelete]);
   const [archiving,     setArchiving]     = useState(false);
   const [savingVendor,  setSavingVendor]  = useState(false);
   useEffect(() => {

@@ -716,6 +716,11 @@
    "raw": 7447,
    "gz": 3430
   },
+  "src/modules/machine-tracker/ReadyInfoSheet.jsx": {
+   "kind": "page",
+   "raw": 6340,
+   "gz": 3236
+  },
   "src/modules/machine-tracker/ReadyMachinesPopup.jsx": {
    "kind": "page",
    "raw": 3457,
@@ -735,6 +740,11 @@
    "kind": "page",
    "raw": 6396,
    "gz": 3102
+  },
+  "src/modules/machine-tracker/StartProductionModals.jsx": {
+   "kind": "page",
+   "raw": 12054,
+   "gz": 4420
   },
   "src/modules/machine-tracker/StoreDeskMore.jsx": {
    "kind": "page",

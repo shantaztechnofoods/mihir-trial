@@ -17,7 +17,7 @@
 // their parent module, or are ON.
 //
 // Embedded gates are deliberately NOT switched here: the BOM-issue section
-// inside Machine Tracker (canView("outward") && canDo("outward","bom")) and the
+// inside Machine Tracker (canDo("outward","bom"); since 2027-01-02 not the Outward page right) and the
 // 📄 Reports menu (canView("reports")) stay on role permission only, so ERP
 // LIVE keeps BOM issue with the Outward *page* OFF.
 
