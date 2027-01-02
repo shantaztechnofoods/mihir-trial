@@ -158,6 +158,7 @@
       "supabase/client.js"
     ],
     "utils": [
+      "utils/backgroundSaves.js",
       "utils/bomJoinPair.js",
       "utils/checklistLogic.js",
       "utils/delayReasons.js",

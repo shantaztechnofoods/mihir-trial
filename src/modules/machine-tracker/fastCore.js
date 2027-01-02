@@ -19,6 +19,11 @@ export function makeSavingStore() {
   };
 }
 export const mtSaving = makeSavingStore();
+// fix/scout-bugs-0102 (safety guard for the fast buttons above): the app-wide counter knows how many MT saves run,
+// so closing the tab asks "Leave site?" and Sign Out waits for them (utils/backgroundSaves.js). Display/guard only.
+// Own small chunk (size budget), fetched as soon as this file loads (with the page), so it is there before the first Confirm.
+const bgSaves = import("../../utils/backgroundSaves.js");
+mtSaving.subscribe(() => { const n = mtSaving.list().length; bgSaves.then((m) => m.backgroundSaves.set("machine-tracker", n)).catch(() => {}); });
 
 export function makeFastSheet({ key, label, close }) {
   const s = { closed: false, end: null };

@@ -68,3 +68,9 @@ html[data-theme="dark"] .parts-arrived__stock { color: #4ade80; }
   .parts-arrived__actions > .parts-arrived__btn { flex: 1 1 0; min-height: 48px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .parts-arrived__btn { transition: none; } .parts-arrived__btn:active:not(:disabled) { transform: none; } }
+
+/* fix/scout-bugs-0102 (scout B item 2): the green "Ready" text on Pending Stock ("All Ready", "Ready", the stock
+   number) was #22c55e — 2.28:1 on white. Text ink only (PendingPage.jsx READY_INK); the soft green tints stay.
+   Light #166534 ≈ 7:1 on white; dark #4ade80 ≈ 9:1 on the dark card. */
+html { --ps-ready-ink: #166534; }
+html[data-theme="dark"] { --ps-ready-ink: #4ade80; }
