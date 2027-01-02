@@ -61,6 +61,11 @@
    "raw": 5854,
    "gz": 3243
   },
+  "chunk:JoinedReportButton": {
+   "kind": "shared",
+   "raw": 7363,
+   "gz": 3805
+  },
   "chunk:MachineReports": {
    "kind": "shared",
    "raw": 83977,
