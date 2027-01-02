@@ -153,6 +153,30 @@ const fit = await p.evaluate(() => {
 ok("390: no sideways scroll", !fit.side);
 ok("390: every box ≥ 44 px tall, 16 px text (no zoom)", fit.small === 0 && fit.font >= 16, JSON.stringify(fit));
 ok("390: joined banner names both machines", /SZKM20-J1/.test(await p.locator(".tc-form").innerText()) && /SZKR20-J1/.test(await p.locator(".tc-form").innerText()));
+// Owner 13:46 — fast, error-proof filling: progress line, warn-only hints, show empty + jump, sticky headers, draft on the phone.
+ok("390: progress line '0 of 42 filled'", /0 of 42 filled/.test(await p.locator("[data-tcp-progress]").innerText()));
+ok("390: section headers stay on screen while scrolling (sticky)", await p.locator("[data-tcp-sticky]").first().evaluate((el) => getComputedStyle(el).position) === "sticky");
+await cell("kpar~main~sp1").fill("150");
+ok("390: value out of the usual range → amber hint 'Usually 0–100' (never blocks)", /Usually 0–100/.test(await p.locator('[data-tcp-hint="kpar~main~sp1"]').innerText().catch(() => "")));
+await cell("kpar~thick~sp1").fill("abc");
+ok("390: letters in a number box → 'Numbers only'", /Numbers only/.test(await p.locator('[data-tcp-hint="kpar~thick~sp1"]').innerText().catch(() => "")));
+await cell("kpar~thick~sp1").fill("");
+await p.locator("[data-tcp-show-empty]").click(); await settle(p, 200);
+ok("390: Show empty marks the empty boxes + lists them", await p.locator('[data-tcp-fields][data-tcp-mark="1"]').count() === 1 && Number(await p.locator("[data-tcp-empty-list]").getAttribute("data-tcp-empty-list")) === 41);
+await p.locator('[data-tcp-jump="kcyl~s3c3~dly"]').click(); await settle(p, 300);
+ok("390: tap an empty box in the list → the cursor jumps there", await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-tcp-cell")) === "kcyl~s3c3~dly");
+await p.locator("[data-tcp-show-empty]").click(); await settle(p, 200);
+// Draft: close the form, open again → the typed values are back (kept on this phone)
+await p.getByRole("button", { name: "Cancel" }).last().click(); await settle(p, 600);
+if (await p.locator("[data-tc-discard]").count()) await p.locator("[data-tc-keep-editing]").click();
+if (await p.locator(".tc-form").count()) await p.getByRole("button", { name: "Cancel" }).last().click(); await settle(p, 600);
+{
+  let g2 = p.locator('[data-mt-group-finish="gp"]').first(); if (!(await g2.count())) g2 = finishOf(42);
+  try { await g2.scrollIntoViewIfNeeded({ timeout: 3000 }); await g2.click({ timeout: 4000 }); }
+  catch { await p.setViewportSize({ width: 1366, height: 900 }); await settle(p, 400); await g2.click(); await p.setViewportSize({ width: 390, height: 844 }); }
+  await settle(p, 1500); await p.locator("[data-tcp-fields]").waitFor({ timeout: 8000 }).catch(() => {});
+}
+ok("390: draft kept on the phone — reopened form still has the typed value", await cell("kpar~main~sp1").inputValue() === "150");
 const phoneVals = [["kpar~main~sp1", "36"], ["kpar~main~sp2", "46"], ["kpar~main~sp3", "56"], ["kpar~rev~sp1", "30"], ["kpar~rev~sp2", "40"], ["kpar~rev~sp3", "50"],
   ["kpar~jog~sp1", "20"], ["kpar~jog~sp2", "30"], ["kpar~jog~sp3", "50"], ["kpar~thick~sp1", "20"], ["kpar~thick~sp2", "12.85"], ["kpar~thick~sp3", "7.40"],
   ["kcyl~s1cut~on", "2"], ["kcyl~s1cut~dly", "3"], ["kcyl~s1c2~on", "2"], ["kcyl~s1c2~dly", "6"], ["kcyl~s2c2~dly", "8"], ["bpar~thick~set", "16"]];
@@ -166,6 +190,12 @@ if (SHOTS) {
 }
 await p.getByRole("button", { name: /Preview Certificate/ }).first().click(); await settle(p, 800);
 ok("390: preview is the paper sheet", await p.locator("[data-tc-paper-sheet]").count() === 1);
+const emptyN = Number(await p.locator("[data-tcp-review-empty]").getAttribute("data-tcp-review-empty").catch(() => "0"));
+ok("390: before Confirm — 'N boxes are empty' with tap-to-jump (warn only)", emptyN > 0 && await p.locator("[data-tcp-review-empty] [data-tcp-jump]").count() > 0 && await p.locator("[data-cert-confirm]").isEnabled());
+await p.locator('[data-tcp-review-empty] [data-tcp-jump="kcyl~s3c3~dly"]').click(); await settle(p, 500);
+ok("390: tap → back to the form with the cursor in that box", await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-tcp-cell")) === "kcyl~s3c3~dly");
+await cell("kcyl~s3c3~dly").fill("1");
+await p.getByRole("button", { name: /Preview Certificate/ }).first().click(); await settle(p, 800);
 await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 1800);
 const [c42, c43] = [(await machine(42)).trialCertificate || {}, (await machine(43)).trialCertificate || {}];
 ok("joined: BOTH machines carry the ONE certificate (same format + values)", !!c42.paperFormat && !!c43.paperFormat && c42.paper.cells["kcyl~s2c2~dly"] === "8" && c43.paper.cells["kcyl~s2c2~dly"] === "8" && c43.paper.head.customer === "Joint Co");

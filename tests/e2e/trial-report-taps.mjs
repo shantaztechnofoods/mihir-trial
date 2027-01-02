@@ -54,11 +54,9 @@ let opened = await openFinish(0);
 if (!opened) { await p.setViewportSize({ width: 1280, height: 900 }); await settle(p, 400); await finishBtn(0).click(); n.taps++; await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 600); }
 await p.locator("[data-tc-easy-progress]").waitFor({ timeout: 8000 }).catch(() => {});
 const prog0 = Number(await p.locator("[data-tc-easy-progress]").getAttribute("data-tc-easy-progress").catch(() => "-1"));
-ok("video step: one progress bar for the whole job, at its start", prog0 > 0 && prog0 < 25, String(prog0));
-if (SHOTS) await p.screenshot({ path: `${SHOTS}/trial-report-video-390.png` }).catch(() => {});
-await upload();
-await tap(p.locator("[data-tv-continue]"));
-ok("report opens on Details", await title() === "Details");
+// 2027-01-02 (owner 13:36): NEW ORDER — report first, then the video, then the review / Confirm. Same taps, other order.
+ok("report first: one progress bar for the whole job, at its start", prog0 > 0 && prog0 < 25, String(prog0));
+ok("report opens on Details (the video comes after the report)", await title() === "Details" && await p.locator("[data-tv-gate]").count() === 0);
 const nextBtn = p.locator("[data-tc-next]");
 ok("Next button says Next (no 'Next:' label), ≥ 52 px, in the thumb zone", await nextBtn.evaluate((el) => { const r = el.getBoundingClientRect();
   return el.innerText.trim() === "Next" && r.height >= 52 && r.bottom <= innerHeight + 1; }));
@@ -104,6 +102,10 @@ await p.mouse.up();
 await tap(p.getByRole("button", { name: "Save Signature" }).last());
 if (SHOTS) await p.screenshot({ path: `${SHOTS}/trial-report-sign-390.png` }).catch(() => {});
 await tap(nextBtn);
+ok("after Sign: the video step (step 2 of 3)", await p.locator('[data-tv-gate="todo"]').count() === 1);
+if (SHOTS) await p.screenshot({ path: `${SHOTS}/trial-report-video-390.png` }).catch(() => {});
+await upload();
+await tap(p.locator("[data-tv-continue]"));
 ok("review: 'Check before you confirm' lists every step, all full", await p.locator("[data-tc-review-row]").count() === 8
   && await p.locator('[data-tc-review-row][data-state="done"]').count() === 8);
 const prog1 = Number(await p.locator("[data-tc-easy-progress]").getAttribute("data-tc-easy-progress"));
@@ -137,15 +139,12 @@ ok("whole job: ≤ 4 scrolls — only down the long check-point list; never to f
 ok("whole job: the worker typed every one of the 50 results", n.typed === 50, String(n.typed));
 
 // ── 2. draft kept when the worker leaves; inline errors; machine SN-107 ─────────────────────
-await openFinish(0);
-await upload(); await p.locator("[data-tv-continue]").click(); await settle(p, 400);
+await openFinish(0); await settle(p, 400);
 await nextBtn.click(); await settle(p, 400);
 await p.keyboard.type("44.4"); await settle(p, 300);
 await p.locator("[data-tc-nav]").getByRole("button", { name: "Cancel" }).click(); await settle(p, 600);
 ok("Cancel closes the form", await p.locator(".tc-form[data-tc-fill]").count() === 0);
-await openFinish(0); await p.locator("[data-tv-continue]").waitFor({ timeout: 8000 }).catch(() => {});
-if (await p.locator("[data-tv-continue]").isEnabled().catch(() => false)) await p.locator("[data-tv-continue]").click();
-await settle(p, 500);
+await openFinish(0); await settle(p, 500);
 ok("reopen: Draft restored with the typed value", await p.locator("[data-tc-draft]").isVisible() && await p.locator('[data-tc-field="khakhraMode.speed1.mainFrq"]').inputValue() === "44.4");
 await p.locator("[data-tc-draft-discard]").click(); await settle(p, 400);
 ok("Discard: empty again, back on Details, name offered again", await p.locator('[data-tc-field="khakhraMode.speed1.mainFrq"]').inputValue() === "" && await title() === "Details"
@@ -153,6 +152,7 @@ ok("Discard: empty again, back on Details, name offered again", await p.locator(
 await p.locator('[data-tc-step-dot="sign"]').click(); await settle(p, 300);
 await p.locator("[data-tc-main-name]").fill("");
 await nextBtn.click(); await settle(p, 500);
+if (await p.locator("[data-tv-upload]").count()) { await upload(); await p.locator("[data-tv-continue]").click(); await settle(p, 500); }
 ok("review: Sign row says what is missing", (await p.locator('[data-tc-review-row="sign"]').innerText()).includes("Missing"));
 await p.locator("[data-cert-confirm]").check(); await settle(p, 200);
 await p.locator("[data-cert-submit]").click(); await settle(p, 800);
