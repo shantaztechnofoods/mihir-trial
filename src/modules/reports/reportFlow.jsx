@@ -50,12 +50,14 @@ export const R4FromTo = ({ from, to }) => (
 // Letterhead + hero: real logo, legal name, document meta; machine photo frame,
 // kind line, machine name, identity line, verdict card.
 export function R4Header({ company = {}, internal = false, refText = "", dateText = "", kindLine = "", kindAttr = {}, machineName = "", idParts = [], photoUrl = "", photoAlt = "",
-  verdict = { tone: "ok", word: "", sub: "" }, verdictAttr = {}, verdictExtra = null, attr = {} }) {
+  verdict = { tone: "ok", word: "", sub: "" }, verdictAttr = {}, verdictExtra = null, attr = {},
+  // 2027-01-02 — a member part of the Combined report: the letterhead prints once, above all parts.
+  noLetterhead = false }) {
   const name = company.name || RPT_LEGAL_NAME;
   const contact = rptContactLine({ gst: company.gst, phone: company.phone, email: company.email, website: company.website });
   return (
     <div className="r4-head" {...attr}>
-      <div className="r4-lh" data-report-letterhead>
+      {!noLetterhead && <div className="r4-lh" data-report-letterhead>
         <div className="r4-brand">
           <img src={company.logo || BRAND_LOGO_DATA_URI} alt="SHANTAZ" className="r4-logo" />
           <div className="min-w-0">
@@ -69,7 +71,7 @@ export function R4Header({ company = {}, internal = false, refText = "", dateTex
           {refText ? <div>Ref <b className="r4-mono">{refText}</b></div> : null}
           {dateText ? <div>Issued <b>{dateText}</b></div> : null}
         </div>
-      </div>
+      </div>}
       <div className="r4-hero">
         <div className={`r4-photo${photoUrl ? "" : " is-empty"}`}>
           {photoUrl ? <img src={photoUrl} alt={photoAlt} data-report-photo />

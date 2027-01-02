@@ -369,6 +369,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   changed after the import; audit `item_import_undone`. Recent imports list: `handleListItemImports`. Since 18:11 the old **Export** and
   **Import Items** are folded into the one Export / Import (next entry). Search also matches the nickname; the item popup shows it. Tests: `tests/itemSheetIO.test.mjs`,
   `tests/db/122_item_nickname_import_tests.sql`, `tests/e2e/item-sheet-io.mjs`.
+* **Import: near-duplicate choice** (2027-01-02, owner 11:46 "ha aapki vaja sahi he is se duplicate item nai banegi sahi he esa yello
+  nisan or option aayega toh vo kar sakte ho aap kam"): in the import preview (`ItemSheetImportWizard`, `ItemSheetIO.jsx`) a row whose
+  nickname is not in the ERP but loosely matches an existing item's nickname (same letters ignoring case, spaces, punctuation — "ss
+  bolt-10" ~ "SS Bolt 10"; "Wire 2.5" ≠ "Wire 25"), or matches the name of an item that has no nickname yet, gets a **yellow mark**
+  "Looks like existing item <name (code)> — add to it?" and a two-option choice on the row: **Add to existing item** (pre-selected) /
+  **Create new item**. Add = the normal update of that item (only mapped non-empty cells that differ; the ERP's nickname spelling is kept
+  when the item already has one, written when it has none); Create new = a new item with the typed nickname, **disabled with the reason**
+  when that exact normalised nickname is taken (e.g. by an archived item). Bulk **Add all to existing** / **Create all new** above the
+  list. Two file rows onto one item → the second needs fixing (choose Create new or skip). Rules: `itemSheetIO.js` `buildImportPlan`
+  (`nearChoice`, `row.near`), `bulkNearChoice`, `nearDuplicateLabel`. Apply stays all-or-nothing with the 24-hour undo; no migration (the
+  chosen item goes through the existing update-by-`item_id` path of `item_import_commit`). A same-name item that already has a different
+  nickname keeps the old yellow warning + **Mark as same**. Trial only (the Live build keeps the sheet held, `isLiveSheetHold`). Tests:
+  `tests/itemSheetIO.test.mjs` (near-duplicate choice ×3), `tests/e2e/item-sheet-io.mjs` round (9).
 * **ONE Export + ONE Import in the Item Master header** (2027-01-01, owner 18:08 "complicated lag raha he thoda", 18:11 "2 imprt ke
   button or 2 export ke kam hi nai he na ek import or ek export vese hi hona chahie na"): the header shows exactly one **Export** and one
   **Import** (`InventoryPage.jsx`), same gates as before. **Export** (`itemMasterTransferAllowed`): Super Admin / Admin open the Export
@@ -1109,6 +1122,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`fastAcceptAnswer`, `fastFinishAnswer`; Finish keeps the same send key). The stored signature id is read once per user
   (`mtSigIdCache`), a first send / first accept saves its follow-up rows together (`runPendingSaves` with `together`), and the
   Take from rack chunk and `fastSave.js` (own chunk) are prefetched on idle. Accept into Ready and a resume ("Accept again") keep the old waiting sheet. Same rows, rules, audit.
+* **One server call — Accept and Finish & Transfer** (owner 2027-01-01 16:08 part 2, migration 125; `oneSave.js`, own chunk):
+  a first send (`finishOneSave` → `mt_finish_transfer_v1`) and a fresh accept (`acceptOneSave` → `mt_accept_handover_v1`) save
+  hand-over + machine link / move + history + signature + checklist + pending jobs + rating + audit rows in ONE request and ONE
+  transaction (was 6–10). SECURITY INVOKER: the caller's RLS / triggers / CHECKs decide as before (Production Head per role row, 124).
+  Refused follow-up rows → the same "tap to retry" / red "not saved"; function missing → the old path (remembered, `oneSaveReady`);
+  a retry of an attempted send and "Accept again" keep the old idempotent path. Tests: `tests/mtOneSaveRpc.test.mjs`, `tests/db/125_mt_one_save_rpc_tests.sql`.
 * **Take from rack — receiving department** (owner 2027-01-01 09:43 + 09:51, migration 119): any login of the hand-over's
   `toDepartment` (normally Mechanical — staff and heads, `users.departments` + Accept machine) sees a big **Take from rack** button on
   its "On the rack for you" card (`data-dept-take`, `DeptTakeButton`) and, when it also sees the Rack View, on the assembled crate
@@ -1402,6 +1421,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Machine reports** (`AtoZMachineReport` in `AtoZMachineReport.jsx`: company full report BOM → Ready; `MachineReports.jsx`:
   `CustomerMachineReport`, `OnHoldReport`, `PendingJobsReport`; opened from Machine Tracker → Reports chooser, §9): letterhead with
   the real logo, signatures, full trial certificate, critical serials, comments. What each shows and who can open it = **Report Master** (§17).
+* **Combined report for joined machines** (2027-01-02, owner 2027-01-01 09:59 "Combined report for 2–3 joined machines"): a joined machine's
+  Company / Customer report (Machine Tracker → Reports, or the card's company report) shows a **Combined report** button (`JoinedReportButton` in
+  `JoinedReportButton.jsx`, added in `machine-tracker/MtRareSheets.jsx` as pure additions). It opens `CombinedMachineReport` (`CombinedMachineReport.jsx`):
+  one letterhead, "Machines in this joined set", then each member's own report part (the same `AtoZMachineReport` / `CustomerMachineReport` with
+  `groupPart`, so Report Master and customer locks apply) each on a new A4 page, and the joined Trial Certificate once at the end. Pure rules:
+  `combinedReport.js` (`joinedReportMembers`, `canOpenCombinedReport`) and `combinedReportBuild.js` (`combinedCertPlan`, `buildCombinedReport`). Single machines: unchanged.
+  Tests: `tests/combinedReport.test.mjs`, e2e `tests/e2e/combined-report.mjs`.
 * Report language strings `i18n.js` (report output only).
 
 ---

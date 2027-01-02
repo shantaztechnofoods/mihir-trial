@@ -68,6 +68,8 @@ TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
 COMPONENT_MAP = [
+    # 2027-01-02 (owner 2027-01-01 09:59): Combined report for joined machines (button in the MT report viewers)
+    (r"^(JoinedReportButton|CombinedMachineReport|ReportDocSheet|MachineReportSheet|buildCombinedReport|joinedReportMembers|canOpenCombinedReport|combinedCertPlan|combinedReportRef)$", ["combined-report", "reports-pdf", "reports-v2", "trial-signature-report"]),
     # 2026-12-31 (owner 10:13, rule 53): the one owner-department rule feeds Machine Tracker, the Dashboard and the Owner Brief
     # 2026-12-31 (owner 11:32): department phone screens — tiles, card state, Remarks / Problems (display only, own chunk)
     # 2026-12-31 (owner 15:08): "What to do now" for Admin / Production Head (display only, own chunk; Ready popup own chunk)
@@ -178,6 +180,8 @@ PATH_MAP = [
     (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load", "item-sheet-io"]),
     (r"^src/modules/inward/", ["store-audit", "part-received-completes", "inward-outward-stock", "stress-fixes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),
+    # 2027-01-02 (owner 2027-01-01 09:59): Combined report for joined machines (button in the MT report viewers)
+    (r"^(src/modules/reports/(combinedReport|combinedReportBuild|CombinedMachineReport|JoinedReportButton|AtoZMachineReport|MachineReports|reportParts|reportFlow)|src/modules/machine-tracker/MtRareSheets|tests/e2e/combined-report)", ["combined-report", "reports-pdf", "reports-v2", "trial-signature-report"]),
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^src/modules/(order-pipeline|vendors|analytics)/", ["ui-polish-phone", "perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "po-zero-rate", "low-stock-drafts"]),
     (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),

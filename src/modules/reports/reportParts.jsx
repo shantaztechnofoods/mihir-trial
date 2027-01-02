@@ -202,7 +202,10 @@ export function RptDeptRecord({ r, customer = false, comments = [], users = [], 
 // letterhead, title block, and the closing footnote.
 // 2026-11-06 (reports v4) — v4: the customer report draws its own header
 // (R4Header in reportFlow.jsx); the sheet keeps the page furniture and closing line.
-export function ReportSheet({ kind, settings = {}, title, subtitle = "", refText = "", generatedBy = "", children, v4 = false, foot = "" }) {
+export function ReportSheet({ kind, settings = {}, title, subtitle = "", refText = "", generatedBy = "", children, v4 = false, foot = "",
+  // 2027-01-02 — a member part of the Combined report ({ index }): only the body; the combined report prints the frame once.
+  groupPart = null }) {
+  if (groupPart) return <section className="r4-group-part" data-report-group-part={groupPart.index}>{children}</section>;
   const company = rptCompany(settings);
   const now = new Date();
   const issued = rptFmtDT(now);
