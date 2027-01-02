@@ -36,6 +36,15 @@ export default function UserProfileMenu({ collapsed = false }) {
   const [isOpen,            setIsOpen]            = useState(false);
   const [showProfileModal,  setShowProfileModal]  = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  // fix/scout-bugs-0102 (scout A item 1): a Machine Tracker save still running in the background (fast buttons,
+  // owner 2027-01-01 16:08) is waited for (max 10 s, "Saving… please wait"), then the user is asked before signing out.
+  // window.__erpBackgroundSaves = utils/backgroundSaves.js, loaded with Machine Tracker (kept out of this chunk for the
+  // size budget; it shows the wait note itself). Not there → Machine Tracker never opened → nothing to wait for.
+  const signOutGuarded = async () => {
+    setIsOpen(false);
+    const saves = window.__erpBackgroundSaves;
+    if (!saves || await saves.signOutAfterSaves()) logout();
+  };
   const triggerRef  = useRef(null);
   const dropdownRef = useRef(null);
 
@@ -221,7 +230,7 @@ export default function UserProfileMenu({ collapsed = false }) {
                 label="Sign Out"
                 desc="End your session"
                 danger
-                onClick={() => { setIsOpen(false); logout(); }}
+                onClick={signOutGuarded}
               />
             </div>
           </div>

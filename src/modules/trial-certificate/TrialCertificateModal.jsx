@@ -29,14 +29,19 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [videoOn] = useState(() => tvGateOn({ editOnly, serverOn: trialVideoServerOn() }));
   const [gateDone, setGateDone] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
-  const gate = videoOn && !gateDone;
+  // 2027-01-02 (owner 13:36) — new order: 1) fill the trial report, 2) the video (same TcVideoGate + rules), 3) check & confirm
+  // the certificate. The video step is the stage "video" between "edit" and "preview"; a correction (editOnly) has none.
+  const [stage, setStage] = useState("edit");        // "edit" | "video" | "preview"
+  const gate = videoOn && !gateDone && stage === "video";
   // Drive not connected / server unreachable → the video is skipped (never blocks the factory); recorded on the certificate.
   const [videoSkip, setVideoSkip] = useState(null);
   const withVideo = (c) => tvCertWithVideo(c, tvValid(video) ? video : videoSkip);
   // While the video uploads, the first ✕ / Cancel only warns (inline, no browser dialog); the second one closes.
   const [stopArmed, setStopArmed] = useState(false);
   useEffect(() => { if (!videoBusy) setStopArmed(false); }, [videoBusy]);
-  const closeAsk = () => { if (busy) return; if (videoBusy && !stopArmed) { setStopArmed(true); return; } onClose(); };
+  // 2027-01-02 (review L1 of #788): the report is filled BEFORE the video now, so on the video step Cancel / ✕ (also the 2nd press
+  // during an upload) asks "Discard trial report?" when the report has unsaved changes, instead of closing at once.
+  const closeAsk = () => { if (busy) return; if (videoBusy && !stopArmed) { setStopArmed(true); return; } if (stage === "video" && escRef.current && escRef.current.dirty()) { setDiscardAsk(true); return; } onClose(); };
   // 2026-10-31 — editOnly: complete / correct a certificate already saved
   // with the Trial → Ready transfer, from the Machine Tracker. Same form,
   // same preview and print; onSubmit then only saves, no transfer.
@@ -59,7 +64,6 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [checkSigOpen, setCheckSigOpen] = useState(false);
   const [helper2SigOpen, setHelper2SigOpen] = useState(false);
   const [formError, setFormError] = useState("");
-  const [stage, setStage] = useState("edit");        // "edit" | "preview"
   const [confirmed, setConfirmed] = useState(false);
   const bodyRef = useRef(null);
   const reasonRef = useRef(null);
@@ -113,6 +117,8 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [P, setP] = useState(null);
   useEffect(() => { if (pf) import("./TcPaperFields.jsx").then(setP, NoBanner); }, [pf]);
   const TcPaperFields = P ? P.TcPaperFields : NoBanner;
+  const [PA, setPA] = useState(null);   // owner 13:46: the "N boxes are empty" list before Confirm (TcPaperAssist.jsx)
+  useEffect(() => { if (pf) import("./TcPaperAssist.jsx").then(setPA, NoBanner); }, [pf]);
   useEffect(() => (easy ? easy.mount(ezApi) : undefined), [easy]);
   useEffect(() => { if (easy) easy.save(ezApi.current); }, [easy, cert]);
   useEffect(() => { if (E) E.focusStep(ezApi.current); }, [E, pStep, stage, gate]);
@@ -121,13 +127,13 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   // A form with no changes closes on Esc as before; the SRM form keeps its own draft. While saving, Esc does nothing.
   const [discardAsk, setDiscardAsk] = useState(false);
   const escRef = useRef(null);
-  escRef.current = { ask: discardAsk, busy, dirty: () => !isSrm && (dirtyRef.current || !!String(narration || "").trim()) };
+  escRef.current = { ask: discardAsk, busy, videoBusy, dirty: () => !isSrm && (dirtyRef.current || !!String(narration || "").trim()) };
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
       const st = escRef.current;
       if (st.ask) { e.stopImmediatePropagation(); e.preventDefault(); setDiscardAsk(false); return; }
-      if (st.busy) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (st.busy || st.videoBusy) { e.stopImmediatePropagation(); e.preventDefault(); return; }   // review L2: Esc does nothing while the video uploads
       if (!st.dirty()) return;
       e.stopImmediatePropagation(); e.preventDefault(); setDiscardAsk(true);
     };
@@ -199,6 +205,8 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     }, 60);
   };
 
+  // "Preview Certificate →": the video step first when it is still due (owner 13:36), then the preview.
+  const toPreview = () => showStage(videoOn && !gateDone ? "video" : "preview");
   const showStage = (next) => {
     setFormError("");
     setConfirmed(false);
@@ -553,6 +561,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
 
   const renderPreview = () => (
     <>
+      {pf && PA && <PA.TcPaperReviewEmpty cert={cert} fmt={pf} onJump={(k) => { showStage("edit"); setTimeout(() => PA.tcpJump(k, bodyRef.current || document), 80); }} />}{/* owner 13:46: empty boxes before Confirm, tap to jump; never blocks */}
       {E && <E.TcPhoneReview a={ezApi.current} fills={fills} onEdit={(i) => { showStage("edit"); goStep(i); }} />}
       {missing.length > 0 && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-900">
@@ -590,7 +599,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               {machine.bomKey}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · Trial → Ready{isSrm ? " · SRM form" : ""}{pf ? " · Paper format" : ""}
             </div>
           </div>
-          <TcStepper active={stage === "edit" ? 0 : 1} />
+          <TcStepper active={stage === "preview" ? 1 : 0} />
           <button type="button" aria-label="Close" onClick={closeAsk}
                   className="text-slate-600 hover:text-slate-900 text-xl leading-none px-1 transition-colors">✕</button>
         </header>
@@ -600,16 +609,16 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
              onKeyDown={E ? (e) => E.onEnterKey(e, ezApi.current) : undefined}>
           {E && <E.TcEasyProgress a={ezApi.current} />}
           {gate ? (
-            <TcVideoGate machine={machine} members={trialGroup} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} canUploadVideo={canUploadVideo}
+            <TcVideoGate after machine={machine} members={trialGroup} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} canUploadVideo={canUploadVideo}
                          video={video} onVideo={setVideo} onBusy={setVideoBusy}
                          onContinue={(skip) => {
                            if (tvValid(video)) setVideoSkip(null);
                            else if (skip) { setVideoSkip(tvSkipRecord(skip, currentUser)); if (onSkipTrialVideo) onSkipTrialVideo(tvTargetIds(machine, trialGroup), skip); }
                            else return;
-                           setGateDone(true); if (bodyRef.current) bodyRef.current.scrollTop = 0;
+                           setGateDone(true); showStage("preview");
                          }} />
           ) : (<>
-            {videoSkip && stage === "edit" && (
+            {videoSkip && stage !== "video" && (
               <div data-tv-skip-banner className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-[12px] font-semibold text-amber-900">
                 <LeadIcon e="⚠" />{tvSkipText(videoSkip.reason)}
               </div>
@@ -627,9 +636,12 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             {stopArmed ? (
               <div data-tv-stop-warn className="text-[12px] font-semibold text-amber-800">The video is still uploading. Press Cancel again to stop and close.</div>
             ) : (
-              <div className="text-[11px] text-slate-500 hidden sm:block">Step 1 of 2 — the trial report opens after the video upload.</div>
+              <div className="text-[11px] text-slate-500 hidden sm:block">Step 2 of 3 — upload the trial video, then check and confirm the certificate.</div>
             )}
-            <button type="button" onClick={closeAsk} disabled={busy} className={TC_BTN_GHOST + " ml-auto"}>
+            <button type="button" onClick={() => showStage("edit")} disabled={busy || videoBusy} data-tv-back className={TC_BTN_GHOST + " ml-auto"}>
+              ← Back to report
+            </button>
+            <button type="button" onClick={closeAsk} disabled={busy} className={TC_BTN_GHOST}>
               Cancel
             </button>
           </footer>
@@ -644,7 +656,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                   Next
                 </button>
               ) : (
-                <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-next
+                <button type="button" onClick={toPreview} disabled={busy} data-tc-next
                         className={TC_BTN_PRIMARY + " !py-3 !text-[15px]"} style={{ color: "#fff" }}>
                   Preview Certificate →
                 </button>
@@ -655,7 +667,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                 Cancel
               </button>
               {pStep < pSteps.length - 1 && (
-                <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-save
+                <button type="button" onClick={toPreview} disabled={busy} data-tc-save
                         className={TC_BTN_GHOST + " ml-auto"}>
                   {"Preview Certificate & Save"}
                 </button>
@@ -669,7 +681,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               <button type="button" onClick={() => !busy && onClose()} disabled={busy} className={TC_BTN_GHOST}>
                 Cancel
               </button>
-              <button type="button" onClick={() => showStage("preview")} disabled={busy} className={TC_BTN_PRIMARY} style={{ color: "#fff" }}>
+              <button type="button" onClick={toPreview} disabled={busy} className={TC_BTN_PRIMARY} style={{ color: "#fff" }}>
                 Preview Certificate →
               </button>
             </div>

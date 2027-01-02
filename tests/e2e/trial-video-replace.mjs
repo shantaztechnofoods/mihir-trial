@@ -115,7 +115,10 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   // ── 1. upload video A ──
   let head = await openFinish(sn);
   if (!head) { await p.setViewportSize({ width: 1366, height: 900 }); await settle(p, 400); head = await openFinish(sn); await p.setViewportSize({ width: W, height: H }); await settle(p, 500); }
-  ok(tag + "Trial user: Finish Trial → Ready opens the video step", head.includes(sn) && await p.locator('[data-tv-gate="todo"]').count() === 1, head.slice(0, 80));
+  // 2027-01-02 (owner 13:36): the report opens first; "Preview Certificate" goes to the video step.
+  ok(tag + "Trial user: Finish Trial → Ready opens the REPORT first", head.includes(sn) && await p.locator("[data-tv-gate]").count() === 0, head.slice(0, 80));
+  await p.getByRole("button", { name: /Preview Certificate/ }).first().click(); await settle(p, 600);
+  ok(tag + "Preview Certificate → the video step", await p.locator('[data-tv-gate="todo"]').count() === 1);
   await p.locator('[data-tv-input="gallery"]').setInputFiles(VIDEO("wrong.mp4"));
   await p.locator("[data-tv-done]").waitFor({ timeout: 10000 }).catch(() => {});
   const nA = await p.evaluate(() => window.__tv.n);
@@ -153,7 +156,7 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   const aud = (await audits()).find((a) => a.type === "trial_video_replaced" && a.serialNo === sn);
   ok(tag + "audit trial_video_replaced with old + new file names", !!aud && aud.details.previousName === nameA && aud.details.newName === m.trialVideo.name
     && aud.action.includes(nameA) && aud.action.includes(m.trialVideo.name), aud && aud.action);
-  ok(tag + "Fill trial report still open after the replace", !(await p.locator("[data-tv-continue]").isDisabled()));
+  ok(tag + "Check certificate still open after the replace", !(await p.locator("[data-tv-continue]").isDisabled()));
   ok(tag + "no sideways scroll", await noSideScroll());
   if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/tv-replace-done-${W}.png` }).catch(() => {});
   await p.getByRole("button", { name: "Cancel" }).last().click().catch(() => {}); await settle(p, 500);

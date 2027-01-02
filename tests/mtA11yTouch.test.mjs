@@ -181,7 +181,7 @@ test("Trial Certificate: Esc on a Standard form with changes asks Keep editing /
   // capture phase, so it runs before the Machine Tracker's Esc list closes the form
   assert.match(tc, /window\.addEventListener\("keydown", onKey, true\);/);
   assert.match(tc, /if \(!st\.dirty\(\)\) return;\s*\n\s*e\.stopImmediatePropagation\(\); e\.preventDefault\(\); setDiscardAsk\(true\);/);
-  assert.match(tc, /if \(st\.busy\) \{ e\.stopImmediatePropagation\(\);/, "Esc never closes the form while it saves");
+  assert.match(tc, /if \(st\.busy( \|\| st\.videoBusy)?\) \{ e\.stopImmediatePropagation\(\);/, "Esc never closes the form while it saves (2027-01-02 #788 L2: nor while the video uploads)");
   assert.match(tc, />Keep editing<\/button>/);
   // 2026-12-21 (owner 18:15): Discard also drops the phone draft (TcPhoneEasy) before closing.
   assert.match(tc, /onClick=\{\(\) => \{ setDiscardAsk\(false\);( if \(easy\) easy\.clearStdDraft\(easy\.tcDraftId\(machine\.id, currentUser\)\);)? onClose\(\); \}\} data-tc-discard/);

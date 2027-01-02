@@ -303,3 +303,26 @@ export function pfSame(a, b) {
   const n = (x) => JSON.stringify(x == null ? null : pfNormalize(x));
   return n(a) === n(b);
 }
+
+// ── Filling help (owner 2027-01-02 13:46 "फटाफट, अच्छे से, बिना गलती के"): warn, never block ──
+/** Usual ranges by row name: a value outside gets an amber hint; the certificate can still be confirmed. */
+export const PF_HINTS = [[/frequency/i, 0, 100], [/thickness/i, 0, 50]];
+/** "" | "Numbers only" | "Usually 0–100" for one typed value. */
+export function pfHint(sec, row, value) {
+  const v = String(value == null ? "" : value).trim();
+  if (!v || !sec || sec.type !== "number") return "";
+  const n = Number(v.replace(",", "."));
+  if (!Number.isFinite(n)) return "Numbers only";
+  const r = PF_HINTS.find(([re]) => re.test((row && row.label) || ""));
+  return r && (n < r[1] || n > r[2]) ? `Usually ${r[1]}–${r[2]}` : "";
+}
+/** Empty typed header fields and value cells, in reading order: [{ key, label, sec }] (key = data-tcp-cell / data-tcp-head value). */
+export function pfEmpty(cert, fmt) {
+  if (!pfIsFormat(fmt)) return [];
+  const out = [];
+  for (const h of fmt.header) if (!h.auto && !pfHeadValue(h, cert, null).trim()) out.push({ key: `head:${h.id}`, label: h.label, sec: "Header" });
+  for (const s of fmt.sections) for (const r of s.rows) for (const c of s.cols) {
+    if (!pfCell(cert, s.id, r.id, c.id).trim()) out.push({ key: pfCellKey(s.id, r.id, c.id), label: `${r.group ? `${r.group} · ` : ""}${r.label} · ${c.label}`, sec: s.label });
+  }
+  return out;
+}
