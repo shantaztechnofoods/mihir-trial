@@ -23,6 +23,16 @@ import {
   ttRenameSpeed, ttSetFieldOn, ttSetSectionOn, ttSetSpeedOn, ttSummary,
 } from "../../utils/trialTemplate.js";
 
+// CSS notes (2027-01-02: kept here as JS comments so they are no longer shipped inside the CSS string; rules unchanged):
+//   Phone (2026-12-16, follow-up to item 7): the Reset / Save bar moves under the sections, so it is the
+//   last thing after the work (step 3). Polish 2 (2026-12-16, review item 9): it is NOT sticky any more —
+//   a second sticky save bar sat on top of the drawer's sticky Save BOM footer and the two covered step 2.
+//   The drawer's Save BOM footer (.org-edit-footer) is now the ONE sticky bar on a phone. Same buttons,
+//   same save. Laptop (>767px) is unchanged: the bar stays above the sections.
+//   2026-12-17 (owner 14:04, MT layout batch 3 item 5): on a phone too, "Save trial report" sits inline right
+//   after step 3 ("Preview … then tap Save trial report"), not after every section; still NOT sticky — the
+//   drawer's Save BOM footer stays the ONE sticky bar.
+//   Polish 2: at 390px "Reset to full form" wrapped onto two lines in its half; one full-width row each.
 const CSS = `
 .bte-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid rgba(17,24,39,.08)}
 .bte-row[data-on="0"] .bte-tap-text{color:#94a3b8;text-decoration:line-through}
@@ -115,23 +125,14 @@ const CSS = `
 .bts-save{min-width:180px}
 .bts-save[data-idle="1"]{background:#86c29b;border-color:#86c29b}
 .bts-msg{flex-basis:100%}
-/* Phone (2026-12-16, follow-up to item 7): the Reset / Save bar moves under the sections, so it is the
-   last thing after the work (step 3). Polish 2 (2026-12-16, review item 9): it is NOT sticky any more —
-   a second sticky save bar sat on top of the drawer's sticky Save BOM footer and the two covered step 2.
-   The drawer's Save BOM footer (.org-edit-footer) is now the ONE sticky bar on a phone. Same buttons,
-   same save. Laptop (>767px) is unchanged: the bar stays above the sections. */
 @media (max-width:767.98px){
   .btr{display:flex;flex-direction:column}
   .bts-bar{padding:8px 0}
 }
-/* 2026-12-17 (owner 14:04, MT layout batch 3 item 5): on a phone too, "Save trial report" sits inline right
-   after step 3 ("Preview … then tap Save trial report"), not after every section; still NOT sticky — the
-   drawer's Save BOM footer stays the ONE sticky bar. */
 @media (max-width:640px){
   .bts-acts{margin-left:0;width:100%;display:grid;grid-template-columns:1fr 1.4fr}
   .bts-acts .bte-btn{min-height:48px;font-size:15px;min-width:0}
 }
-/* Polish 2: at 390px "Reset to full form" wrapped onto two lines in its half; one full-width row each. */
 @media (max-width:430px){
   .bts-acts{grid-template-columns:1fr}
 }
@@ -306,7 +307,11 @@ export function BomTrialReportStep({ bomKey, bom, bomDefs = {}, isSrm = false, c
   const storedKey = JSON.stringify(stored || null);
   useEffect(() => { if (!dirty) { tplRef.current = trialTemplateOfBom(bom); setTplRaw(tplRef.current); } }, [storedKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const group = ttLinkGroupKeys(bomDefs, bomKey).filter((k) => k !== bomKey);
-  const sum = ttSummary(tpl);
+  const sum = ttSummary({ ...tpl, paper: 0 });   // 2027-01-02: the Standard-form pill ignores the paper format (tpl.paper)
+  // 2027-01-02 (owner 11:32 / 11:41) — the paper certificate format editor (BomPaperFormat.jsx), loaded on demand; it edits
+  // tpl.paper through setTpl and is saved by the same save() below (one trial template per BOM / link group).
+  const [PF, setPF] = useState(null);
+  useEffect(() => { import("./BomPaperFormat.jsx").then(setPF, () => {}); }, []);
   const save = async () => {
     if (!onSave || busy) return;
     setBusy(true);
@@ -349,7 +354,7 @@ export function BomTrialReportStep({ bomKey, bom, bomDefs = {}, isSrm = false, c
         {dirty && <span className="org-step-pill" style={{ background: "rgba(180,83,9,.12)", color: "#b45309" }}>Unsaved changes</span>}
         <div className="bts-acts">
           <button type="button" className="bte-btn" disabled={busy || sum.isDefault} data-bte-reset=""
-                  onClick={() => setTpl(() => defaultTrialTemplate())}>Reset to full form</button>
+                  onClick={() => setTpl((t) => ({ ...defaultTrialTemplate(), paper: t.paper }))}>Reset to full form</button>
           <button type="button" className="bte-btn bts-save" data-primary="" data-idle={!dirty ? "1" : undefined} disabled={busy}
                   onClick={() => (dirty ? save() : setMsg({ bad: false, text: "No changes to save yet. Switch a part on or off, or add a field." }))} data-bte-save="">
             {busy ? "Saving…" : "Save trial report"}
@@ -357,6 +362,7 @@ export function BomTrialReportStep({ bomKey, bom, bomDefs = {}, isSrm = false, c
         </div>
         {msg && <div className="bte-note bts-msg" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
       </div>
+      {PF && <PF.BomPaperFormat p={{ bomKey, tpl, stored, bomDefs, setTpl, save, busy, dirty, msg, isSrm }} />}
       <div className="btr-grid">
         <div className="space-y-3 min-w-0" data-bte-builder="">
           {tpl.sections.map((sec) => <SectionCard key={sec.id} sec={sec} setTpl={setTpl} />)}
