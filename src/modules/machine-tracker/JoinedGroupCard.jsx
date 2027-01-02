@@ -15,7 +15,10 @@ import React from "react";
 import { CardStepper } from "./CardStepper.jsx";
 import { DISPLAY_STAGES, displayStageOf } from "../../shared/machineStages.js";
 import { inTrialAccepted, trialGroupSentToReady } from "./trialGroupRules.js";
-import { joinedWhere, joinedCardRows } from "./machineJoinView.js";
+import { joinedWhere, joinedCardRows, joinedPhotoCols } from "./machineJoinView.js";
+import { BomPhotoThumb } from "../bom/index.js";
+import { Machine3DButton } from "./Machine3DButton.jsx";
+import { TimeRing } from "./TimeRing.jsx";
 
 const deptOf = (m) => (m && (m.currentDepartment || m.stage)) || "";
 const name = (m, bomDefs) => String((m && (m.bomLabel || (bomDefs && bomDefs[m.bomKey] && bomDefs[m.bomKey].label))) || "").trim();
@@ -47,7 +50,12 @@ export const joinedCardElement = (opts) => (x) => (x && x.joinedGroup
   ? <JoinedGroupCard key={`g-${x.joinedGroup.groupId}`} groupId={x.joinedGroup.groupId} members={x.joinedGroup.members} {...opts} memberEls={x.els} />
   : x);
 
-export function JoinedGroupCard({ groupId, members, bomDefs = null, canFinish = false, onFinishReady = null, memberEls = [] }) {
+// 2027-01-02 (owner 10:57 "एक मर्ज होके एक मशीन बन गई है ... उसके फोटो होंगे, उसके बाजू बाजू में ऐसे रख देना ... डिटेल एक ही कार्ड से
+// मिल जानी चाहिए"): the members' BOM photos stand SIDE BY SIDE at the top (each with its model, name and S/N), so the joined
+// machine reads as one machine; each member's own photo below rests (the same photo is at the top). photo3d (staff screen):
+// the top photo is the member's 3D photo button (same Machine3DButton as its card), with its time ring when ringOf gives one.
+// On a wide card (laptop) the members stand side by side too (container query), so nothing needs scrolling. Display only.
+export function JoinedGroupCard({ groupId, members, bomDefs = null, canFinish = false, onFinishReady = null, memberEls = [], photo3d = false, ringOf = null }) {
   const depts = [...new Set(members.map(displayStageOf))];
   const sameDept = depts.length === 1;
   const anyInTrial = members.some((m) => deptOf(m) === "Trial" && !trialGroupSentToReady(m));
@@ -57,7 +65,7 @@ export function JoinedGroupCard({ groupId, members, bomDefs = null, canFinish = 
   const title = members.map((m) => m.bomKey || "Machine").join(" + ");
   return (
     <section data-mt-group={groupId} data-mt-group-size={members.length} className="mt-card mt-join-group overflow-hidden"
-             data-mt-group-same={sameDept ? "" : undefined}
+             data-mt-group-same={sameDept ? "" : undefined} data-mt-group-photos=""
              aria-label={`Joined machines ${title}`}>
       <style>{CSS}</style>
       <header className="mjg-head">
@@ -65,17 +73,27 @@ export function JoinedGroupCard({ groupId, members, bomDefs = null, canFinish = 
           <span className="mjg-link" aria-hidden="true">🔗</span>
           <div className="min-w-0 flex-1">
             <h3 className="mjg-title" data-mt-group-title>{title}</h3>
-            <ul className="mjg-serials">
-              {members.map((m) => (
-                <li key={m.id} data-mt-group-serial={m.id}>
-                  <span className="font-bold text-slate-800">{m.bomKey}</span>
-                  {name(m, bomDefs) && <span className="text-slate-600"> · {name(m, bomDefs)}</span>}
-                  <span className="mjg-sn"> · S/N {m.serialNo || `#${m.id}`}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
+        <ul className="mjg-photos" style={{ gridTemplateColumns: `repeat(${joinedPhotoCols(members.length)}, minmax(0, 1fr))` }} data-mt-group-photo-row>
+          {members.map((m) => {
+            const url = (bomDefs || {})[m.bomKey]?.photoUrl;
+            const thumb = <BomPhotoThumb url={url} size={72} className="mjg-photo" fallback={<span className="mjg-photo mjg-photo-ph" aria-hidden="true">{m.bomKey || "—"}</span>} />;
+            const ring = ringOf ? ringOf(m) : null;
+            return (
+              <li key={m.id} className="mjg-tile" data-mt-group-photo={m.id}>
+                {photo3d
+                  ? <Machine3DButton machine={m} photoUrl={url}>{(badge) => (ring ? <TimeRing timer={ring} held={!!m.holdActive} mid={`g-${m.id}`}>{thumb}{badge}</TimeRing> : <>{thumb}{badge}</>)}</Machine3DButton>
+                  : thumb}
+                <div className="mjg-tile-txt" data-mt-group-serial={m.id}>
+                  <span className="mjg-key">{m.bomKey}</span>
+                  {name(m, bomDefs) && <span className="mjg-name"><span className="mjg-dot"> · </span>{name(m, bomDefs)}</span>}
+                  <span className="mjg-sn"><span className="mjg-dot"> · </span>S/N {m.serialNo || `#${m.id}`}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
         {sameDept ? (
           <div className="mt-2" data-mt-group-stepper>
             <CardStepper dispIdx={DISPLAY_STAGES.indexOf(depts[0])} held={members.some((m) => m.holdActive)} mid={`g-${groupId}`} machineStage={members[0].stage} />
@@ -100,7 +118,9 @@ export function JoinedGroupCard({ groupId, members, bomDefs = null, canFinish = 
         )}
       </header>
       <div className="mjg-members">
-        {members.map((m, k) => <div key={m.id} className="mjg-member" data-mt-group-member={m.id}>{memberEls[k]}</div>)}
+        <div className="mjg-cols">
+          {members.map((m, k) => <div key={m.id} className="mjg-member min-w-0" data-mt-group-member={m.id}>{memberEls[k]}</div>)}
+        </div>
       </div>
     </section>
   );
@@ -113,13 +133,48 @@ const CSS = `
 .mjg-title{font-size:16px;font-weight:900;color:#1e1b4b;line-height:1.25;overflow-wrap:anywhere}
 .mjg-serials{margin-top:4px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .mjg-sn{color:#475569;font-variant-numeric:tabular-nums}
+/* 2027-01-02 (owner 10:57): the members' photos side by side, model / name / S/N under each (the old serial list, re-laid out) */
+.mjg-photos{margin-top:12px;display:grid;gap:10px}
+.mjg-tile{min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:10px 6px;border-radius:14px;background:#fff;border:1px solid rgba(79,70,229,.2)}
+.mjg-tile .mjg-photo{width:72px!important;height:72px!important}
+.mjg-photo-ph{display:inline-flex;align-items:center;justify-content:center;border-radius:12px;background:rgba(79,70,229,.08);border:1px solid rgba(79,70,229,.25);color:#312e81;font-weight:900;font-size:14px;overflow:hidden;overflow-wrap:anywhere;padding:4px}
+.mjg-tile .m3d-photo-btn{min-width:44px;min-height:44px}
+.mjg-tile .mt-tring{margin:0}
+.mjg-tile .mt-tring .mjg-photo{width:64px!important;height:64px!important;border-radius:50%!important}
+.mjg-tile-txt{min-width:0;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.mjg-key{font-weight:900;color:#1e1b4b;font-size:14px}
+.mjg-name{color:#475569;font-size:12px;font-weight:600}
+.mjg-dot{display:none}
+/* phone: a smaller link mark and photo, so the photos row adds as little height as it can */
+@media (max-width:600px){
+  .mjg-head{padding:12px 14px 12px}
+  .mjg-link{width:32px;height:32px;border-radius:10px;font-size:16px}
+  .mjg-photos{margin-top:8px;gap:8px}
+  .mjg-tile{padding:8px 4px;gap:4px}
+  .mjg-tile .mjg-photo{width:60px!important;height:60px!important}
+}
+/* the member's own photo rests inside the joined card — the same photo is at the top (display only; every button stays) */
+.mt-join-group[data-mt-group-photos] .mjg-member .wu-card-top > .m3d-photo-btn,
+.mt-join-group[data-mt-group-photos] .mjg-member .mt-card-id > [data-bom-photo],
+.mt-join-group[data-mt-group-photos] .mjg-member .mt-card-id > .mt-card-key{display:none!important}
+/* all members in one department: the staff row's mini "Step n of 5" line repeats the header step bar, so it rests */
+.mt-join-group[data-mt-group-same] .mjg-member .wu-line{display:none!important}
+/* laptop: a wide joined card puts its members side by side too (each column is as wide as a phone card) */
+.mjg-members{container-type:inline-size}
+@media (min-width:1024px){.grid > .mt-join-group{grid-column:1 / -1}}
+@container (min-width:660px){
+  .mjg-members > .mjg-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .mjg-members > .mjg-cols > .mjg-member + .mjg-member{border-top:0;border-left:1px dashed rgba(79,70,229,.3)}
+}
 .mjg-depts{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
 .mjg-depts li{font-size:13px;color:#312e81;background:#fff;border:1px solid rgba(79,70,229,.3);border-radius:999px;padding:6px 12px;min-height:32px;display:inline-flex;align-items:center;gap:4px}
 .mjg-finish{width:100%;min-height:48px;border-radius:12px;background:#15803d;color:#fff;font-size:15px;font-weight:900;box-shadow:0 1px 2px rgba(17,24,39,.14)}
 .mjg-finish:disabled{background:#cbd5e1;color:#334155;box-shadow:none;cursor:not-allowed}
 .mjg-wait{margin-top:6px;font-size:12px;color:#475569;line-height:1.4}
 .mjg-members{display:flex;flex-direction:column}
+.mjg-cols{display:flex;flex-direction:column;min-width:0}
 .mjg-member + .mjg-member{border-top:1px dashed rgba(79,70,229,.3)}
+.mjg-member{min-width:0}
 .mt-join-group [data-trial-joined]{display:none!important}
 .mjg-member + .mjg-member [data-trial-join]{display:none!important}
 /* 2027-01-01 (owner 13:13, "card kam jagah rukega"): all machines of a joined card in ONE department (e.g. all in Ready) -> the

@@ -128,3 +128,12 @@ export function joinedAcceptList(handovers, machineOf) {
     return x.m.trialGroupId ? { ...x.m, trialGroupId: null } : x.m;
   });
 }
+
+/**
+ * 2027-01-02 (owner 10:57 "उसके फोटो होंगे, उसके बाजू बाजू में ऐसे रख देना"): how many photos stand side by side at the top of a
+ * joined card — every member in one row (2 → 2, 3 → 3), never more than TRIAL_GROUP_MAX, never less than 1. Pure.
+ */
+export function joinedPhotoCols(n) {
+  const k = Math.floor(Number(n) || 0);
+  return Math.max(1, Math.min(k, TRIAL_GROUP_MAX));
+}

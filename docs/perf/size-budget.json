@@ -231,6 +231,11 @@
    "raw": 1105,
    "gz": 1112
   },
+  "chunk:index@src/modules/trial-certificate/TrialCertificateModal.jsx": {
+   "kind": "shared",
+   "raw": 66668,
+   "gz": 19278
+  },
   "chunk:itemImportStore": {
    "kind": "shared",
    "raw": 4188,
@@ -376,6 +381,11 @@
    "raw": 2718,
    "gz": 1897
   },
+  "chunk:trialPaperFormat": {
+   "kind": "shared",
+   "raw": 9666,
+   "gz": 4298
+  },
   "chunk:useRowMotion": {
    "kind": "shared",
    "raw": 3050,
@@ -500,6 +510,11 @@
    "kind": "page-css",
    "raw": 1336,
    "gz": 1231
+  },
+  "src/modules/bom/BomPaperFormat.jsx": {
+   "kind": "page",
+   "raw": 18348,
+   "gz": 5811
   },
   "src/modules/bom/BomWhyAsk.jsx": {
    "kind": "page",
@@ -830,6 +845,11 @@
    "kind": "page",
    "raw": 3920,
    "gz": 2259
+  },
+  "src/modules/trial-certificate/TcPaperFields.jsx": {
+   "kind": "page",
+   "raw": 7717,
+   "gz": 3459
   },
   "src/modules/trial-certificate/TcPhoneEasy.jsx": {
    "kind": "page",

@@ -98,6 +98,7 @@ export function normalizeTrialTemplate(raw) {
     out.fields = fields;
     return out;
   });
+  if (raw.paper && typeof raw.paper === "object" && !Array.isArray(raw.paper)) base.paper = raw.paper;   // 2027-01-02 (owner 11:32): keep the BOM's paper certificate format (read through utils/trialPaperFormat.js pfNormalize)
   return base;
 }
 

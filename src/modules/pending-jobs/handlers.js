@@ -189,7 +189,7 @@ export function createPendingJobsHandlers(shell) {
       // call it: the part stays in stock, as before 6 Dec, with a plain message.
       const canIssueOut = fitCanIssue({ supabase: supa, hasMachine: !!machine, isAdmin: isAdminUser(),
         canOutward: !!authCanDo("outward", "bom") || !!authCanDo("outward", "manual") || !!authCanDo("pending", "fulfill") })
-        && (!supa || fitAllowedByDb({ job: p, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), canInward: !!authCanDo("inward", "submit") }));
+        && (!supa || fitAllowedByDb({ job: p, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), canInward: !!authCanDo("inward", "submit"), unscoped: dbUnscopedBy(authCanDo) }));
       // With the database the server already found the code in the Item
       // Master (stockInwarded), even when the local item list lags behind.
       const fitPlan = planFitOnReceipt({ stockInwarded, itemCode: p.itemCode, category: cat || (supa && stockInwarded ? "(database)" : null), qty: recvQty, canIssue: canIssueOut });

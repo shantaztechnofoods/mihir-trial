@@ -13,7 +13,7 @@ export const JOBS = Object.freeze([
   { id: "head",     label: "Department head",   help: "Leads a department: accepts and sends machines on.", role: "Production",       depts: "many" },
   { id: "store",    label: "Store",             help: "Keeps items, stock in and stock out.",               role: "Store Manager",    depts: "none" },
   { id: "purchase", label: "Purchase",          help: "Makes purchase orders and receives goods.",          role: "Purchase Manager", depts: "none" },
-  { id: "prodhead", label: "Production Head",   help: "Sees every department and runs the line.",           role: "Production Head",  depts: "none" },
+  { id: "prodhead", label: "Production Head",   help: "Sees every department and can do any department's Machine Tracker work.", role: "Production Head",  depts: "none" },
   { id: "admin",    label: "Admin",             help: "Every page and every action.",                       role: "Admin",            depts: "none", superAdminOnly: true, fullAccess: true },
 ]);
 
