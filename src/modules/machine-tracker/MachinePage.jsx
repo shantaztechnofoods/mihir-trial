@@ -959,7 +959,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // Failing open here was a real bug — a Production login created without a
   // department saw the whole factory, which is the opposite of the intent and
   // is easy to cause by forgetting one click.
-  const isFloorLogin = !isAdminUser
+  // 2027-01-01 (owner 18:39, migration 124): the Production Head may now Accept / Finish & Transfer for every department, but is
+  // never LOCKED to departments (he has none) — he keeps seeing the whole factory.
+  const isFloorLogin = !isAdminUser && currentUser?.role !== "Production Head"
     && (canDo("machines", "accept") || canDo("machines", "finishTransfer"));
   // 2026-11-01 — department-wise staff experience. Anyone who is not an admin
   // gets the compact department dashboard below (staffMode) instead of the
@@ -2239,7 +2241,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {isProdHead ? "Production Head" : `Your department${myDepartments.length === 1 ? "" : "s"}:`}
                     </span>
                     <span className="wu-hero-dept">
-                      {isProdHead ? <><StageIcon stage="Rack" size={16} />Rack release</> : myDepartments.map((d, i) => <React.Fragment key={`${d}-${i}`}>{i ? ", " : ""}<span className="whitespace-nowrap"><StageIcon stage={d} size={16} />{d}</span></React.Fragment>)}
+                      {isProdHead ? <><StageIcon stage="Rack" size={16} />All departments</> : myDepartments.map((d, i) => <React.Fragment key={`${d}-${i}`}>{i ? ", " : ""}<span className="whitespace-nowrap"><StageIcon stage={d} size={16} />{d}</span></React.Fragment>)}
                     </span>
                     {currentUser?.fullName && <span className="wu-hero-name">{currentUser.fullName}</span>}
                   </div>
@@ -2299,7 +2301,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             </div>)}
                             <DispatchButton machine={m} api={dispatchApi} />
                           </Card>
-                        ))}
+                        )).reduce(joinedCardReducer(inReady), []).map(joinedCardElement({ bomDefs, photo3d: true }))}{/* 2027-01-02 (owner 10:57, "in Ready too"): a joined set is ONE card in the Ready login's list too; each member keeps its Dispatch */}
                       </div>
                     </Section>
                   </div>
@@ -2377,7 +2379,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {m && <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={openJobsOf(m)} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />}{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
-                    }).reduce(joinedCardReducer(joinedAcceptList(toAccept, machineOf)), []).map(joinedCardElement({ bomDefs }))}{/* 2027-01-01 (owner 13:13): a joined set is ONE card in To accept; each member keeps its own Accept */}
+                    }).reduce(joinedCardReducer(joinedAcceptList(toAccept, machineOf)), []).map(joinedCardElement({ bomDefs, photo3d: true }))}{/* 2027-01-02 (owner 10:57): photos side by side at the top */}{/* 2027-01-01 (owner 13:13): a joined set is ONE card in To accept; each member keeps its own Accept */}
                   </div>
                 </Section>
               )}
@@ -2468,7 +2470,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={jobs} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
-                    }} />).reduce(joinedCardReducer(myWorking), []).map(joinedCardElement({ bomDefs, canFinish, onFinishReady: openFinishModal }))}{/* 2026-12-31 (owner 16:56): a joined set is ONE card for the Trial login too */}
+                    }} />).reduce(joinedCardReducer(myWorking), []).map(joinedCardElement({ bomDefs, canFinish, onFinishReady: openFinishModal, photo3d: true, ringOf: deptTimerOf }))}{/* 2027-01-02 (owner 10:57): photos side by side at the top, each with its time ring */}{/* 2026-12-31 (owner 16:56): a joined set is ONE card for the Trial login too */}
                   </div>
                 </Section>
               )}
