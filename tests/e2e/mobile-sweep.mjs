@@ -45,6 +45,10 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   }
   // Dashboard: real stage, not "Stage 0"
   await goto(p, "Dashboard");
+  // 2027-01-02 (owner 11:41): an admin's phone Dashboard folds the Active Machines list behind its bar (AdminFold) —
+  // one tap opens it, as a person would; the check below is unchanged.
+  const activeBar = p.locator('[data-apc-bar="dash-active"][aria-expanded="false"]');
+  if (await activeBar.count()) { await activeBar.click(); await p.waitForTimeout(300); }
   const dashText = await p.evaluate(() => document.body.innerText);
   ok(`${w}: dashboard active machines never say "Stage 0"`, !/Stage\s*0\b/.test(dashText));
   ok(`${w}: dashboard shows the machine's current stage`, /Stage\s*Mechanical/.test(dashText));

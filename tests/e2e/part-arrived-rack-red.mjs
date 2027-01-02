@@ -10,6 +10,7 @@ const seed = `(() => {
   const pw = (s) => btoa(unescape(encodeURIComponent(s)));
   const S = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   localStorage.clear();
+  for (const k of ["mt-rack", "mt-deck", "dash-overview", "dash-stock", "dash-approvals", "dash-blocking", "dash-active", "dash-movements"]) localStorage.setItem("erp_admin_fold:" + k, "1");   // 2027-01-02 (owner 11:41): this suite checks what is INSIDE the admin phone folds, so they start open (a remembered Show); tests/e2e/admin-phone.mjs guards the folded default
   S("erp_users", [{ id: "super_admin_001", username: "admin", password: pw("admin123"), fullName: "Super Admin", role: "super_admin", status: "active" },
     { id: "u_mech", username: "mech", password: pw("mech123"), fullName: "Ramesh (Mechanical)", role: "Production", status: "active", departments: ["Mechanical"] },
     { id: "u_elec", username: "elec", password: pw("elec123"), fullName: "Suresh (Electrical)", role: "Production", status: "active", departments: ["Electrical"] }]);

@@ -14,7 +14,8 @@ const seed = new Function(`(${baseSeed.toString()})();
   localStorage.setItem("erp_bomdefs", JSON.stringify(defs));
   const ms = JSON.parse(localStorage.getItem("erp_machines"));
   ms.push({ id: 66, bomKey: "R-10", bomLabel: "Rotary Moulder 10 inch", serialNo: "${LONG}", stage: "BOM Issued", status: "active", currentDepartment: "BOM Issued", departmentEnteredAt: new Date().toISOString(), rackSlot: "R-10-1#1", createdDate: "01 Nov 2026", history: [] });
-  localStorage.setItem("erp_machines", JSON.stringify(ms));`);
+  localStorage.setItem("erp_machines", JSON.stringify(ms));
+  localStorage.setItem("erp_admin_fold:mt-rack", "1");`);   // 2027-01-02 (owner 11:41): the rack crates are checked at 390 too — the admin phone's Rack view fold starts open (a remembered Show)
 const { ok, done } = makeOk();
 const { b, p, errs } = await launch(seed);
 const gotoMT = async () => { await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await p.waitForTimeout(900); };

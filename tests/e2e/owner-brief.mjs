@@ -2,7 +2,7 @@
 // Super Admin and Admin see the card at the top of the Dashboard with its 5 lines; a worker login
 // (Store Manager, Production) never does. Numbers match the seed; "vs yesterday" uses the seeded
 // snapshot; a rejected PO is not money; each line opens its page; Hide is remembered per login.
-// 390 (one column, ≥ 44 px targets, no sideways scroll) and 1366 (one row of 5).
+// 390 (two tiles per row since 2027-01-02 owner 11:41, ≥ 44 px targets, no sideways scroll) and 1366 (one row of 5).
 // OB_SHOTS=/dir  also saves screenshots (390 + 1366).
 import fs from "fs";
 import { launch, login, settle, makeOk } from "./lib/helpers.mjs";
@@ -92,9 +92,10 @@ await openDash();
 // ── Phone 390 ──
 await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 800);
 const phone = await p.evaluate(() => { const r = [...document.querySelectorAll("[data-owner-brief] [data-brief]")].map((e) => e.getBoundingClientRect());
-  return { oneCol: new Set(r.map((x) => Math.round(x.left))).size === 1, minH: Math.min(...r.map((x) => x.height)), maxRight: Math.max(...r.map((x) => x.right)),
+  return { oneCol: new Set(r.map((x) => Math.round(x.left))).size === 2,   // 2027-01-02 (owner 11:41, admin phone): two tiles per row (the Owner Brief is admin-only); key name kept
+    minH: Math.min(...r.map((x) => x.height)), maxRight: Math.max(...r.map((x) => x.right)),
     overflow: document.documentElement.scrollWidth > window.innerWidth + 1 }; });
-ok("390: one column of 5, rows ≥ 44 px, inside the screen, no sideways scroll", phone.oneCol && phone.minH >= 44 && phone.maxRight <= 390 && !phone.overflow, JSON.stringify(phone));
+ok("390: two tiles per row (5 tiles), rows ≥ 44 px, inside the screen, no sideways scroll", phone.oneCol && phone.minH >= 44 && phone.maxRight <= 390 && !phone.overflow, JSON.stringify(phone));
 if (SHOTS) { await p.evaluate(() => { const c = document.querySelector("[data-owner-brief]"); const sc = c.closest(".overflow-y-auto"); if (sc) sc.scrollTop = 0; }); await settle(p, 400); await p.screenshot({ path: `${SHOTS}/owner-brief-390.png` }); await card.screenshot({ path: `${SHOTS}/owner-brief-390-card.png` }); }
 
 // Hide → remembered after reload, for this login only.

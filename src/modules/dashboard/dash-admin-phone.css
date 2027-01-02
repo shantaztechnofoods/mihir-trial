@@ -1,0 +1,39 @@
+/* src/modules/dashboard/dash-admin-phone.css — Dashboard for an Admin / Super Admin on a PHONE (owner 2027-01-02 11:41).
+   Only #dv2[data-apc-dash] (set by DashboardPage for those two roles at <= 767 px) is touched: laptop and every other
+   role are unchanged. Layout / look only: every tile, link and list is still there (lists fold behind AdminFold bars). */
+@media (max-width: 767px) {
+  /* the folds that sit inside a card: a quiet full-width bar, not a second card */
+  #dv2[data-apc-dash] .apc-inline { margin-top: 8px; }
+  #dv2[data-apc-dash] .apc-inline > .apc-bar { min-height: 52px; border-radius: 12px; box-shadow: none; background: var(--canvas, #f8fafc); }
+  #dv2[data-apc-dash] .apc-inline[data-apc-open="1"] > .apc-bar { margin-bottom: 6px; }
+  #dv2[data-apc-dash] .apc-inline .apc-bar-s { white-space: normal; }   /* the counts line may take two lines, never cut */
+  #dv2[data-apc-dash] .apc-inline .dv2-kn { margin-left: 0; margin-right: 0; }
+  #dv2[data-apc-dash] .dv2-card .apc-inline { margin-left: 12px; margin-right: 12px; margin-bottom: 12px; }
+  /* card heads: a little less air (title row, question, link all stay) */
+  #dv2[data-apc-dash] .dv2-card-h { padding: 10px 14px 0 !important; row-gap: 0 !important; }
+  #dv2[data-apc-dash] .dv2-card-b .apc-inline, #dv2[data-apc-dash] .apc-inline .dv2-card-b { margin-left: 0; margin-right: 0; }
+  #dv2[data-apc-dash] [data-dash-overview] .apc-inline { margin: 0; }
+
+  /* tighter rhythm between the sections */
+  #dv2[data-apc-dash] .dv2-body { padding: 12px !important; }
+  #dv2[data-apc-dash] .dv2-body > * + * { margin-top: 12px !important; }
+  #dv2[data-apc-dash] .dv2-two { gap: 12px !important; }
+  #dv2[data-apc-dash] .dv2-hero { padding-top: 8px; padding-bottom: 6px; }
+
+  /* Owner Brief: the count tiles at the top, two per row (Received this week across the full row) */
+  #dv2[data-apc-dash] .ob-card { padding: 4px 12px 12px; }
+  #dv2[data-apc-dash] .ob-rows { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #dv2[data-apc-dash] .ob-rows > li { padding: 0 !important; border: 0 !important; min-width: 0; }
+  #dv2[data-apc-dash] .ob-rows > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #dv2[data-apc-dash] .ob-row {
+    display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 2px; align-items: center;
+    grid-template-areas: "label value" "sub sub" "delta delta" "spark spark" "chips chips" !important;
+    width: 100%; min-height: 64px; padding: 8px 10px !important; row-gap: 0 !important; border-radius: 14px; background: var(--canvas, #f8fafc);
+    border: 1px solid var(--line, #e2e8f0); text-align: left;
+  }
+  #dv2[data-apc-dash] .ob-row .ob-icon { display: none; }   /* the label says it; the icon only took a row */
+  #dv2[data-apc-dash] .ob-row .ob-label { grid-area: label; font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+  #dv2[data-apc-dash] .ob-row .ob-value { grid-area: value; font-size: 22px !important; line-height: 1.1; justify-self: end; }
+  #dv2[data-apc-dash] .ob-row .ob-sub { grid-area: sub; font-size: 12px; line-height: 1.3; padding-top: 0 !important; border-top: 0 !important; }
+  #dv2[data-apc-dash] .ob-row > .dv2-spark { height: 22px !important; }
+}

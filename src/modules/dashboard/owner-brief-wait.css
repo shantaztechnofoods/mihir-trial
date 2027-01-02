@@ -1,0 +1,8 @@
+/* src/modules/dashboard/owner-brief-wait.css — the box that holds the Owner Brief's place while its on-demand chunk loads
+   (2027-01-02, speed guard: OwnerBrief.jsx is Admin / Super Admin only and left the Dashboard chunk). Same height as the
+   real card (measured on the local test data), so nothing below it moves when it arrives. */
+.ob-wait { padding: 0 !important; }
+.ob-wait::before { content: ""; display: block; height: 422px; }                       /* one column (phone / tablet) */
+.ob-wait[data-ob-wait="folded"]::before { height: 70px; }                              /* folded: the header only */
+@container (min-width: 900px) { .ob-wait[data-ob-wait="open"]::before { height: 230px; } }   /* one row of 5 */
+@media (max-width: 767px) { #dv2[data-apc-dash] .ob-wait[data-ob-wait="open"]::before { height: 340px; } }   /* admin phone: two tiles per row */

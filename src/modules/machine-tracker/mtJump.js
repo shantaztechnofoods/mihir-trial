@@ -29,10 +29,23 @@ function scrollerOf(el) {
   return document.scrollingElement || document.documentElement;
 }
 
+// 2027-01-02 (owner 11:41, admin phone folds — shared/ui/AdminFold.jsx): when a jump target sits in a folded section
+// (data-apc-open="0"), tap that section's bar so it opens. True when a fold was opened (the caller retries).
+export function openFoldOf(selector, doc = typeof document !== "undefined" ? document : null) {
+  try {
+    const sec = doc && [...doc.querySelectorAll(selector)].map((e) => e.closest('[data-apc-open="0"]')).find(Boolean);
+    const bar = sec && [...sec.children].find((c) => c.hasAttribute("data-apc-bar"));
+    if (!bar) return false;
+    bar.click();
+    return true;
+  } catch { return false; }
+}
+
 // Scroll `selector`'s first visible match under the page header, then flash `flashSel` (or the target) once.
 export function jumpTo(selector, flashSel = null, doc = typeof document !== "undefined" ? document : null) {
   if (!doc) return false;
   const el = [...doc.querySelectorAll(selector)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+  if (!el && openFoldOf(selector, doc)) return false;   // 2027-01-02 (owner 11:41): the target is in a folded admin phone section — it opens; the caller's retry finds it
   if (!el) return false;
   try {
     const sc = scrollerOf(el);

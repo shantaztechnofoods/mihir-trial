@@ -384,6 +384,13 @@ const runOne = async (role, user, pass, W) => {
         && !document.querySelector("[data-page-loading]"), label, { timeout: 15000 }).then(() => true).catch(() => false);
       await settle(p, 1500);
       await closeNav();
+      // 2027-01-02 (owner 11:41, "एडमिन डैशबोर्ड के लिए आपको जो करना पड़े वो कर लो, अच्छा रहना चाहिए फोन में"): on a phone an
+      // Admin / Super Admin sees long sections folded behind one bar each (shared/ui/AdminFold.jsx, data-apc-bar). Folded
+      // is still reachable: the suite taps each closed bar once, as a person would, and then checks every element as before.
+      for (let k = 0; mobile && k < 12 && await p.locator('[data-apc-bar][aria-expanded="false"]').count(); k++) {
+        await p.locator('[data-apc-bar][aria-expanded="false"]').first().click({ timeout: 3000 }).catch(() => {});
+        await settle(p, 600, 120);
+      }
       await p.evaluate(() => window.scrollTo(0, 0));
       if (ok1) return;
     }
