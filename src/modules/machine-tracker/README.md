@@ -39,6 +39,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `joinedJump.js` (2026-12-21, owner 13:36: tap "Joined with:" → scroll to and highlight the partner card; DOM only) | 39 |
 | `groupMembersCache.js` (2026-12-21, watcher #717: reads a join group through `trial_group_members` — partners department RLS hides — for the "Joined with" line and the Trial → Ready wait check; read only) | 67 |
 | `dispatch.js` + `dispatchHandlers.js` + `dispatchLazy.jsx` (light entry, the rest loads on demand) + `DispatchControls.jsx` + `DispatchSheet.jsx` + `gatePassPrint.js` (2026-12-18 owner 11:18, item 11: 🚚 Dispatch on a Ready card — vehicle, date, driver, transporter, invoice, address, photo, notes, signature; Dispatched section with search, Print gate pass GP-<year>-NNNN, Undo dispatch for Admin / Super Admin; `handleDispatchMachine` / `handleUndoDispatch`; data `stores/dispatchStore.js`, migration 114) | 140 + 95 + 190 + 170 + 95 |
+| `prodHeadTidy.js` + `readyInfoFacts.js` + `ReadyInfoSheet.jsx` (2027-01-02 owner 13:32: the Production Head's top area has no duplicate Send to Mechanical — `PH_TOP_RACK_SEND` guards the old Awaiting release cards off, My work today lands on the rack crate; tapping a machine in Ready to dispatch opens the "Ready to dispatch" sheet — what this is, BOM, serial, trial, joined partner, ONE Dispatch + View report / View trial certificate; its own lazy chunk, hosted by dispatchLazy.jsx like the Dispatch sheet) | 15 + 55 + 65 |
 | `checklists.jsx` | 142 |
 | `constants.js` | 22 |
 | `handlers.js` | 1163 |

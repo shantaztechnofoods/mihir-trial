@@ -220,7 +220,8 @@ if (PART === 2) for (const [W, H] of SIZES) {
   // 2027-01-01 (owner 18:39, migration 124): the Production Head now has the rack BOM permission (Fill Rack like Admin), so his
   // "Racks to fill" row (no department) comes first; then his departments in line order.
   ok(t + "grouped per department, in line order (racks to fill first)", groups.join(",") === ",Mechanical,Electrical", groups.join(","));
-  ok(t + "Mechanical: Assembled — send from rack (1) = the Awaiting release cards", await rowN(p, "release", "Mechanical") === 1 && await p.locator("[data-staff-section='Awaiting release from rack'] .wu-card").count() === 1);
+  // 2027-01-02 (owner 13:32): no "Awaiting release from rack" cards at the head's top (he sends from the Rack View) — the row counts the assembled rack crates.
+  ok(t + "Mechanical: Assembled — send from rack (1) = the assembled rack crate (no top cards)", await rowN(p, "release", "Mechanical") === 1 && await p.locator("[data-staff-section='Awaiting release from rack'] .wu-card").count() === 0 && await p.locator("[data-mt-rack-section]").count() === 1);
   ok(t + "Mechanical: Pending jobs (2), Electrical: Pending jobs (1) = the job rows", await rowN(p, "jobs", "Mechanical") === 2 && await rowN(p, "jobs", "Electrical") === 1 && await p.locator("[data-staff-job]").count() === 3);
   // 2027-01-01 (owner 18:39, migration 124): he may now accept / fill racks for any department — the rows stay scoped to his
   // head departments (no accept / working rows for them here), and the racks row shows (BOM permission).
@@ -229,7 +230,7 @@ if (PART === 2) for (const [W, H] of SIZES) {
   await toTop(p); await tap(p, "jobs", "Electrical");
   ok(t + "Electrical jobs: the tap lands on the Electrical job", (await landed(p, "[data-staff-job='4']")).ok, JSON.stringify(await landed(p, "[data-staff-job='4']")));
   await toTop(p); await tap(p, "release", "Mechanical");
-  ok(t + "send from rack: the tap lands on that card", (await landed(p, "[data-staff-section='Awaiting release from rack'] [data-mt-mid='7']")).ok);
+  ok(t + "send from rack: the tap lands on the Rack View (SN-207 has no rack slot; a machine on a crate lands on its crate — prodhead-tidy)", (await landed(p, "[data-mt-rack-section]")).ok);
   ok(t + "no sideways scroll", await noSideScroll(p));
   ok(t + "no page errors", errs.length === 0, errs.join(" | "));
   await b.close();

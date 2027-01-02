@@ -135,7 +135,7 @@ test("audit event types and wiring", () => {
   const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
   assert.match(page, /<DispatchButton machine=\{machine\} api=\{dispatchApi\} \/>/, "Dispatch on the Ready card");
   assert.match(page, /startedAll = machineLog\.filter\(\(m\) => m\.stage !== "BOM Issued" && !isDispatched\(m\)\)/, "dispatched machines leave Active / Ready");
-  assert.match(page, /staffMode && <DispatchPanel machineLog=\{machineLog\} api=\{dispatchApi\} staff \/>/);
+  assert.match(page, /staffMode && <DispatchPanel machineLog=\{machineLog\} api=\{dispatchApi\} staff onReport=\{canOpenRep\("company"\) \? [^}]*\} onCertificate=\{\(m\) => setTrialCertViewModal\(m\)\} \/>/);   // 2027-01-02 (owner 13:32): + View report (Report Master gate) / View trial certificate for the Ready to dispatch sheet
   const app = readFileSync(new URL("../src/app/App.jsx", import.meta.url), "utf8");
   assert.match(app, /dispatchApi=\{dispatchApi\}/);
   const store = readFileSync(new URL("../src/stores/machinesStore.js", import.meta.url), "utf8");

@@ -36,7 +36,7 @@ function staffRows(L, dept, { offLine = false } = {}) {
   const pick = (list) => arr(list).filter((x) => dept == null || x.dept === dept);
   const rows = [];
   const toRelease = pick(L.toRelease);
-  if (toRelease.length) rows.push({ key: "release", label: "Assembled — send from rack", n: toRelease.length, tone: "wait", target: cardIn("Awaiting release from rack", toRelease[0].mid) });
+  if (toRelease.length) rows.push({ key: "release", label: "Assembled — send from rack", n: toRelease.length, tone: "wait", target: toRelease[0].target || cardIn("Awaiting release from rack", toRelease[0].mid) });   // 2027-01-02 (owner 13:32): a given target (the rack crate) wins
   const onRack = pick(L.onRack);
   if (onRack.length) rows.push({ key: "rack", label: "On the rack for you", n: onRack.length, tone: "wait", target: cardIn("On the rack for you", onRack[0].mid) });
   const toAccept = pick(L.toAccept);

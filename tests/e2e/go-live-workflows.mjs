@@ -198,8 +198,9 @@ await p.screenshot({ path: "/home/claude/work/e2e-staff-after.png", fullPage: tr
 await logout(p); await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(500);
 await login(p, "head", "head123"); await gotoMT(p);
 const head = await p.evaluate(() => ({ release: !!document.querySelector("[data-staff-release]"), accept: !!document.querySelector("[data-staff-accept]"), finish: !!document.querySelector("[data-staff-finish]"), report: !!document.querySelector("[data-card-report]"), rack: !!document.querySelector(".rack-shelf") }));
-ok("Production Head sees rack release + rack view only (no accept/finish/report)", head.release && head.rack && !head.accept && !head.finish && !head.report);
-await p.locator("[data-staff-release]").first().click(); await p.waitForTimeout(700);
+// 2027-01-02 (owner 13:32): no Send to Mechanical at the head's top any more (head.release false) — he sends from the Rack View.
+ok("Production Head sees the rack view with its release, no top Send (no accept/finish/report)", !head.release && head.rack && !head.accept && !head.finish && !head.report);
+await p.locator(".rack-shelf [data-slot='M-10-1#1']").first().click(); await p.waitForTimeout(700);
 const sendBtn = p.locator(".rack-panel button", { hasText: /Transfer to Mechanical|Send to Mechanical/ }).first();
 ok("rack panel offers the transfer to Mechanical", await sendBtn.count() > 0);
 await sendBtn.click(); await p.waitForTimeout(400);
