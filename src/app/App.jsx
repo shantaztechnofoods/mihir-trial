@@ -1701,8 +1701,12 @@ export default function App() {
     machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} dataReady={dataReady} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} onSaveTrialVideo={handleSaveTrialVideo} onSkipTrialVideo={handleSkipTrialVideo} trialGroupApi={trialGroupApi} dispatchApi={dispatchApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown
-                                 only to roles that may issue a BOM, same as Outward. */
-                              bomSection={canView("outward") && canDo("outward", "bom") ? <OutwardPage {...outwardPageProps} embedded /> : null}
+                                 only to roles that may issue a BOM, same as Outward.
+                                 2027-01-02 (owner 13:32, dead buttons): a role that may issue a BOM but has no
+                                 Outward PAGE (department head "Production", Production Head) had an enabled
+                                 "+ Fill Rack" that did nothing — the fill opens this section and it was not
+                                 there. The issue right (outward.bom) decides, not the page. */
+                              bomSection={canDo("outward", "bom") ? <OutwardPage {...outwardPageProps} embedded /> : null}
                               pendingLog={pendingLog}
                               bomDefs={bomDefs} onStartProduction={handleStartProduction}
                               onRemoveRackMachine={guarded.removeRackMachine}

@@ -221,6 +221,7 @@ test("BOM editor renders: state pill, edit / standard / copy / undo / cancel / s
   const none = J.render(J.Bom.BomPaperFormat, { p: { ...common, bomKey: "D-1" } });
   assert.ok(none.includes("OFF · standard certificate") && none.includes("Use Khakhra paper format") && none.includes("Start a blank format"));
   assert.ok(none.includes("Copy the format from another BOM") && none.includes('value="M-20"'));
+  assert.ok(seed.includes("Preview"), "Preview button (owner 12:30)");
   // the Trial report tab still has today's builder, and the pill ignores the paper format
   const step = J.render(J.Step.BomTrialReportStep, { bomKey: "M-20", bom: { trialTemplate: { ...tpl, paper: P.pfKhakhraPreset() } }, bomDefs: {}, canEdit: true, onSave() {} });
   assert.ok(step.includes("Full standard form") && step.includes("Save trial report"));
@@ -272,4 +273,24 @@ test("review lows: JSON clone, SRM BOM shows no editor, zero sections cannot be 
   for (const s of empty.sections.slice()) empty = P.pfRemoveSection(empty, s.id);
   const h = J.render(J.Bom.BomPaperFormat, { p: { bomKey: "D-1", tpl: { ...tpl, paper: empty }, setTpl() {}, save() {}, dirty: true } });
   assert.ok(h.includes("data-bpf-no-sections") && /disabled=""[^>]*data-bpf-save=""/.test(h), "save disabled with 0 sections");
+});
+
+test("fill help (owner 13:46): warn-only hints, empty boxes in reading order, progress counts", () => {
+  const f = P.pfKhakhraPreset();
+  const [kpar, kcyl] = f.sections;
+  const row = (s, id) => s.rows.find((r) => r.id === id);
+  assert.equal(P.pfHint(kpar, row(kpar, "main"), "150"), "Usually 0–100");
+  assert.equal(P.pfHint(kpar, row(kpar, "main"), "35"), "");
+  assert.equal(P.pfHint(kpar, row(kpar, "thick"), "60"), "Usually 0–50");
+  assert.equal(P.pfHint(kpar, row(kpar, "thick"), "12,85"), "", "comma decimals accepted");
+  assert.equal(P.pfHint(kpar, row(kpar, "thick"), "abc"), "Numbers only");
+  assert.equal(P.pfHint(kcyl, row(kcyl, "s1cut"), "999"), "", "no range for cylinder timing");
+  assert.equal(P.pfHint({ ...kpar, type: "text" }, row(kpar, "main"), "abc"), "", "text sections never hinted");
+  const cert = P.pfCertWithFormat({ paper: { head: { customer: "A" }, cells: { [P.pfCellKey("kpar", "main", "sp1")]: "35" } } }, f);
+  const empty = P.pfEmpty(cert, f);
+  assert.equal(empty.length, 42 - 2);
+  assert.equal(empty[0].key, "head:location", "typed header first");
+  assert.equal(empty[1].key, P.pfCellKey("kpar", "main", "sp2"), "then row by row, speed by speed");
+  assert.equal(empty.find((x) => x.key === P.pfCellKey("kcyl", "s2c2", "dly")).label, "Speed 2 · CYL-2 · On Delay");
+  assert.deepEqual(P.pfFill(cert, f), { done: 2, total: 42 });
 });

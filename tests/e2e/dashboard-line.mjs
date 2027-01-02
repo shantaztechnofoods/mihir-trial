@@ -72,7 +72,20 @@ const idleCheck = async (p, ms) => { const d1 = await idleDelta(p, ms); const d2
 const openDashboard = async (p) => { await p.locator("button, a").filter({ hasText: /^Dashboard/ }).first().click(); await settle(p, 1200); };
 // 3D kept mounted while Line shows (owner 2026-12-09 12:09): checks after tapping Line from the 3D view.
 let keptChecks;
+// 2027-01-02 (CI flake, owner 12:01): the Line tap swaps the content in a background render AFTER the tap's frame is
+// painted (useAfterPaint), and line3d.js stops its loop only when its IntersectionObserver reports the hidden canvas.
+// On a busy 2-core runner both can land after a fixed settle(400): the check then read {"kept":false} (swap not done
+// yet) or the frame baseline one frame early. Wait for those two real signals first (the same checks follow, unchanged):
+// the kept + hidden scene is in the DOM, and an observer on its canvas has reported it off screen (delivered in the same
+// step as line3d.js's own observer, created earlier), then one more frame for a frame that was already queued.
+const waitKeptHidden = (p) => p.waitForFunction(() => !!document.querySelector("[data-3d-kept][hidden] [data-floor-3d] canvas"), null, { timeout: 10000 })
+  .then(() => p.evaluate(() => new Promise((res) => {
+    const c = document.querySelector("[data-3d-kept][hidden] [data-floor-3d] canvas"); if (!c) { res(); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => !e.isIntersecting)) { io.disconnect(); requestAnimationFrame(() => setTimeout(res, 0)); } });
+    io.observe(c); setTimeout(() => { io.disconnect(); res(); }, 5000);
+  })), () => {});
 const makeKeptChecks = (p, ok) => async (tag) => {
+  await waitKeptHidden(p);
   const k = await p.evaluate(() => ({ kept: !!document.querySelector("[data-3d-kept][hidden] [data-floor-3d] canvas"), api: !!window.__dash3d,
     built: performance.getEntriesByName("dash3d-built").length, frames: window.__dash3d ? window.__dash3d.frames : -1 }));
   ok(`${tag}: Line hides the scene (kept mounted, hidden), Line strip back`, k.kept && k.api && !(await p.locator("[data-floor-3d]").isVisible())
@@ -208,7 +221,10 @@ const makeKeptChecks = (p, ok) => async (tag) => {
     ok("3d: 'Open in Machine Tracker' opens Machine Tracker (same navigation as the Line view)", await p.locator("[data-production-line]").count() === 0);
     await openDashboard(p);
     ok("3d: back on the Dashboard it is Line again", await p.locator("[data-floor-3d]").count() === 0 && await p.locator("[data-production-line] [data-stage]").count() === 6);
+    const firstN = await p.evaluate(() => performance.getEntriesByName("dash3d-first").length);
     await p.locator('[data-line-views] [data-view="3d"]').click(); await p.waitForSelector("[data-floor-3d] canvas", { timeout: 15000 }).catch(() => {});
+    // the new scene's first frame (dash3d-first) is the "3D is open" signal, not just its canvas (2027-01-02 flake)
+    await p.waitForFunction((n) => performance.getEntriesByName("dash3d-first").length > n, firstN, { timeout: 15000 }).catch(() => {});
     await p.locator('[data-line-views] [data-view="line"]').click(); await settle(p, 400);
     // 2026-12-09 (owner 12:09 IST, perf/dashboard-3d-keep-mounted): was "Line disposes the scene". The owner dropped that
     // rule for an instant toggle: Line now HIDES the scene (kept mounted, no frames while hidden), and 3D comes back as-is.

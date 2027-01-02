@@ -6,7 +6,7 @@
 // notice. Also opens the Machine Tracker staff layout on a phone.
 import fs from "fs";
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { BASE, makeOk } from "./lib/helpers.mjs";
+import { BASE, makeOk, waitSignedIn } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const seedSrc = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/)[0].replace("const seed = ", "").replace(/;\s*$/, "");
 const { ok, done } = makeOk();
@@ -24,7 +24,8 @@ async function open(user, pass, viewport, mobile = false) {
   p.on("console", (m) => { if (m.type() === "error" && !EXPECTED.some((r) => r.test(m.text()))) errs.push("console.error: " + m.text().slice(0, 200)); });
   await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(`(${seedSrc})()`); await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(500);
   await p.locator("#login-username").fill(user); await p.locator("#login-password").click(); await p.locator("#login-password").fill(pass);
-  await p.getByRole("button", { name: "Sign In" }).click(); await p.waitForTimeout(1500);
+  await p.getByRole("button", { name: "Sign In" }).click();
+  await waitSignedIn(p);   // fix/scout-bugs-0102 (scout A item 6): the real signed-in signal, not a fixed 1.5 s sleep
   await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
   return { p, ctx, errs };
 }
@@ -96,7 +97,10 @@ async function mtCardSweep(p, who, errs) {
 // Staff on a phone: the Machine Tracker staff layout renders without errors.
 {
   const { p, ctx, errs } = await open("mech", "mech123", { width: 390, height: 844 }, true);
-  await p.waitForTimeout(800);
+  // fix/scout-bugs-0102 (scout A item 6): wait for the staff card itself (the page's ready signal) instead of a
+  // fixed 800 ms — under CPU load the first paint came later and gave a false "page is empty / 0 cards".
+  // The assertions below are unchanged: if no card ever appears the check still fails.
+  await p.locator("[data-staff-actions]").first().waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
   const bad = await broken(p);
   ok("staff phone: landing page renders", !bad, bad);
   const phoneCards = await p.locator("[data-staff-actions]").count();

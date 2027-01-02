@@ -15,6 +15,8 @@ const UI = Object.freeze({ toast, failText });
 // importWithReload: a tab left open across a deploy reloads once instead of failing on a gone chunk; every lazy part
 // renders inside SafeBoundary, so a broken chunk never takes the Machine Tracker page down.
 const LazySheet = lazy(() => importWithReload(() => import("./DispatchSheet.jsx")).then((m) => ({ default: m.DispatchSheet })));
+// 2027-01-02 (owner 13:32): the "Ready to dispatch" sheet (tap a machine in Ready to dispatch) — same host as the Dispatch sheet.
+const LazyInfo = lazy(() => importWithReload(() => import("./ReadyInfoSheet.jsx")).then((m) => ({ default: m.ReadyInfoSheet })));
 const LazyPanel = lazy(() => importWithReload(() => import("./DispatchControls.jsx")).then((m) => ({ default: m.DispatchPanel })));
 // 2026-12-26 (MT CLS, owner 2026-12-25 16:49): the Dispatched list is warmed up in the first idle moment after the
 // Machine Tracker chunk loads, so it is drawn with the page's first paint instead of pushing the Rack View down a beat
@@ -58,8 +60,9 @@ export function DispatchPanel(props) {
   if (!allowed) return null;
   return (
     <>
-      <SafeBoundary name="dispatch-panel" label="the Dispatched list" render={() => <Suspense fallback={null}><P {...props} ui={UI} openSheet={(machine) => setSheet({ machine })} /></Suspense>} />
-      {open && <SafeBoundary name="dispatch-sheet" label="the Dispatch sheet" render={() => <Suspense fallback={null}><LazySheet machine={open.machine} api={api} ui={UI} onClose={() => setSheet(null)} /></Suspense>} />}
+      <SafeBoundary name="dispatch-panel" label="the Dispatched list" render={() => <Suspense fallback={null}><P {...props} ui={UI} openSheet={(machine, info) => setSheet({ machine, info: !!info })} /></Suspense>} />
+      {open && open.info && <SafeBoundary name="ready-info-sheet" label="the Ready to dispatch sheet" render={() => <Suspense fallback={null}><LazyInfo machine={open.machine} machineLog={props.machineLog} api={api} openSheet={(machine) => setSheet({ machine })} onReport={props.onReport} onCertificate={props.onCertificate} onClose={() => setSheet(null)} /></Suspense>} />}
+      {open && !open.info && <SafeBoundary name="dispatch-sheet" label="the Dispatch sheet" render={() => <Suspense fallback={null}><LazySheet machine={open.machine} api={api} ui={UI} onClose={() => setSheet(null)} /></Suspense>} />}
     </>
   );
 }

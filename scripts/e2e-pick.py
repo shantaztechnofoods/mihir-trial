@@ -4,6 +4,8 @@
   e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=12; longest-first
                                    into the shard that finishes earliest with E2E_PAR (2) suites at a time, by the
                                    CI-measured seconds in tests/e2e/timings.txt). The PERF suites are never in a shard.
+  e2e-pick.py --alone [--from "a b c"]  suites that run ALONE (no second browser beside them): SOLO_SECS+ or ALONE;
+                                   scripts/e2e-ci.sh runs the ones in its shard first, one at a time
   e2e-pick.py --perf [--from "a b c"]   the frame-time / INP suites (PERF) for the REPORT-ONLY CI job "e2e perf"
   e2e-pick.py --changed <base>     suites related to files changed since <base> (incl. uncommitted);
                                    reasons go to stderr.
@@ -57,13 +59,20 @@ SPEED_FILE = re.compile(r"^(docs/perf/speed-budget\.json|scripts/lib/speed-budge
 FULL_SHARDS = 12           # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
 # 2026-12-21 (owner 18:41, "10 मिनट में"; protocol 19:00 "10-12 shards"): 7 -> 12 shards (public repo: free runners, ~20 jobs at
 # once per account: 12 shards + plan, build, perf, ci, health leave room for an overlapping run). Same suites, same gates.
-SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alone in its own shard (see shard())
+SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alone, first in its shard (see shard())
+# 2027-01-02: suites that must run alone whatever timings.txt says (timings.txt holds their ALONE time, which is lower):
+# mt-premium-live took 202-334 s alone, ~338 s median and up to its 420 s limit beside a second browser.
+# login-festival compares tap / keystroke input-to-paint WITH the festival against a control WITHOUT it, in the same
+# suite; a second browser on the 2-core runner made both readings swing 104-480 ms (control) and 144-672 ms (festival,
+# no long task in any failing run), the cause of all 18 of its CI failures in the last ~200 failed runs. Alone, the two
+# readings see the same CPU; the limit it asserts is unchanged.
+ALONE = ["mt-premium-live", "login-festival"]
 # arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["mt-ready-login", "mt-tap-restyle", "go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet", "mt-part-from-store",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-my-work-today-2", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist", "mt-phone-speed", "mt-journey-pdf", "mt-dispatch", "mt-fast-buttons", "mt-bom-join", "mt-phone-cards", "mt-factory-line", "mt-receiver-owns", "dept-phone", "admin-action-preview", "sonu-rack-direct", "trial-join-card", "mech-take-from-rack", "joined-one-card", "rack-align", "prodhead-desk", "prodhead-authority", "joined-one-card-2"]   # mt-bom-join: owner 2026-12-18 19:08 / 12-21 11:38 paired BOMs + join any Active Build; mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-my-work-today-2", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist", "mt-phone-speed", "mt-journey-pdf", "mt-dispatch", "mt-fast-buttons", "mt-bom-join", "mt-phone-cards", "mt-factory-line", "mt-receiver-owns", "dept-phone", "admin-action-preview", "sonu-rack-direct", "trial-join-card", "mech-take-from-rack", "joined-one-card", "rack-align", "prodhead-desk", "prodhead-authority", "joined-one-card-2", "prodhead-tidy"]   # mt-bom-join: owner 2026-12-18 19:08 / 12-21 11:38 paired BOMs + join any Active Build; mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -75,7 +84,10 @@ COMPONENT_MAP = [
     # 2026-12-31 (owner 15:08): "What to do now" for Admin / Production Head (display only, own chunk; Ready popup own chunk)
     # 2027-01-01 (owner 18:39, migration 124): Production Head full Machine Tracker authority (roles, scope, start build)
     (r"^(src/auth/authStore|src/utils/handoverLogic|src/modules/users-roles/(jobPresets|UserMgmtParts)|supabase/migrations/124_|tests/e2e/prodhead-authority)", ["prodhead-authority", "prodhead-desk", "admin-action-preview", "go-live-workflows", "mt-my-work-today", "user-create-guided", "page-smoke"]),
+    # 2027-01-02 (owner 13:32): dead / silent buttons per role — Fill Rack for heads (App bomSection), empty route steps, view-only Dashboard tiles, vendor archive Esc, ⋮ BOM menu Esc, AI empty Send
+    (r"^(src/modules/machine-tracker/stepEmpty|src/modules/dashboard/DashboardPage|src/modules/vendors/VendorsPage|src/modules/ai-assistant/AIPage|src/modules/outward/OutwardPage|src/app/App|tests/e2e/dead-buttons)", ["dead-buttons", "role-visibility", "page-smoke", "prodhead-authority"]),
     # 2027-01-01 (owner 18:37 / 18:39 / 18:41 / 18:54): Production Head desk, who called / completed each job, Dispatched at the top
+    (r"^(src/modules/machine-tracker/(prodHeadTidy|readyInfoFacts|ReadyInfoSheet|DispatchControls|DispatchSheet|mwtBuild|myWorkToday)|tests/e2e/prodhead-tidy)", ["prodhead-tidy", "mt-dispatch", "mt-my-work-today", "go-live-workflows", "prodhead-desk"]),   # 2027-01-02 (owner 13:32): PH top tidy + Ready to dispatch sheet
     (r"^(src/modules/machine-tracker/(MtDesk|mtDesk|jobWho|NavDispatched|MtNavSummary|MtRareSheets|MachineJobsSheet|CalledInSheet|DispatchControls|AdminPreview|mtFlowLazy|MachinePage)|src/modules/pending-jobs/index|tests/e2e/prodhead-desk)", ["prodhead-desk", "prodhead-authority", "admin-action-preview", "mt-dispatch", "mt-called-in-pending", "page-smoke"]),
     (r"^(src/modules/machine-tracker/(adminPreview|AdminPreview)|tests/e2e/admin-action-preview)", ["admin-action-preview", "mt-factory-line", "mt-receiver-owns", "role-visibility", "dept-heads", "mt-open-stable", "page-smoke"]),
     (r"^(src/modules/machine-tracker/(SonuStaff|sonuStaff|sonuRackCards|sonuStaffView|JoinedGroupCard|machineJoinView)|src/modules/outward/directIssue|src/utils/directIssue|src/modules/trial-certificate/TcJoinedDetails|tests/e2e/(sonu-rack-direct|trial-join-card|joined-one-card|joined-one-card-2))", ["sonu-rack-direct", "trial-join-card", "joined-one-card", "joined-one-card-2", "go-live-workflows", "take-from-rack", "dept-phone", "role-visibility", "mobile-sweep", "srm-trial-cert", "mt-bom-join"]),   # 2026-12-31 owner 14:16 / 16:53 / 16:56: Sonu rack + direct accept + joined one card
@@ -173,7 +185,7 @@ PATH_MAP = [
     (r"^(src/modules/machine-tracker/(boardStamp|cardClock|MtCardTick|mtPaint)|tests/e2e/mt-phone-speed)", MT + ["go-live-workflows", "role-visibility", "page-smoke", "page-speed"]),   # 2026-12-18 MT phone speed
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace", "trial-report-taps", "bom-paper-format"]),
     # 2027-01-02 (owner 11:32 / 11:41): BOM paper trial certificate format — model, editor, form, print sheet
-    (r"^(src/utils/(trialPaperFormat|trialTemplate)\.js|src/modules/bom/BomPaperFormat|src/modules/trial-certificate/TcPaper|tests/e2e/bom-paper-format)", ["bom-paper-format", "trial-cert-phone", "srm-trial-cert", "trial-join-card", "bom-trial-phone", "reports-pdf"]),
+    (r"^(src/utils/(trialPaperFormat|trialTemplate)\.js|src/modules/bom/BomPaperFormat|src/modules/trial-certificate/TcPaper|tests/e2e/bom-paper-format)", ["bom-paper-format", "trial-cert-phone", "srm-trial-cert", "trial-join-card", "bom-trial-phone", "reports-pdf", "trial-video", "trial-video-replace"]),
     (r"^src/(utils/bomJoinPair|stores/machineJoinStore)", ["mt-bom-join"]),   # 2026-12-21: paired BOMs + join any Active Build (migration 115)
     (r"^src/modules/bom/", ["mt-bom-join", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone", "bom-paper-format"]),
     (r"^src/modules/outward/", ["bom-serial-sheet", "mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
@@ -242,27 +254,46 @@ def shard(k, n, only=None):
         print("::warning title=e2e timings::no CI timing in tests/e2e/timings.txt for: " + " ".join(missing)
               + " (each counted as 30 s; shards may be unbalanced)", file=sys.stderr)
     bins = [[[0.0] * par, []] for _ in range(n)]
-    solo = []   # 2026-12-21: a suite of SOLO_SECS or more gets a shard to itself (no second browser beside it on the
-    #             2-core runner; it ran up to 421 s of its 420 s limit beside another suite), while at least half
-    #             the shards stay open for the rest. Every suite still runs exactly once.
+    solo = 0   # 2026-12-21: a suite of SOLO_SECS or more (or named in ALONE) never has a second browser beside it on the
+    #            2-core runner (mt-premium-live ran up to 421 s of its 420 s limit beside another suite).
+    #            2027-01-02 (owner 12:01, "much faster"): it still runs alone, FIRST in its shard (scripts/e2e-ci.sh
+    #            runs alone() suites one at a time before the others), and the shard's other lanes then take the
+    #            smaller suites after it, instead of standing idle (shard 1 ran one 250 s suite in 4.8 min while the
+    #            slowest shard took ~12). At most half the shards start with one. Every suite still runs exactly once.
 
     def after(b, secs):
         lanes = sorted(b[0])
         lanes[0] += secs
         return (max(lanes), sum(lanes))
-    for s in suites:
+    for s in sorted(suites, key=lambda s: not is_alone(s, t)):   # alone suites first, each opens an empty shard
         secs = t.get(s, 30.0)
-        if secs >= SOLO_SECS and len(solo) < n // 2:
-            b = bins[len(solo)]
-            solo.append(b)
-            b[0] = [secs] * par
+        if is_alone(s, t) and solo < n // 2:
+            b = bins[solo]
+            solo += 1
+            b[0] = [secs] * par   # every lane waits for it
             b[1].append(s)
             continue
-        b = min((x for x in bins if not any(x is y for y in solo)), key=lambda x: after(x, secs))
+        if is_alone(s, t):   # more alone suites than half the shards: it still runs alone, first, so every lane waits
+            b = min(bins, key=lambda x: max(x[0]) + secs)
+            b[0] = [x + secs for x in b[0]]
+            b[1].append(s)
+            continue
+        b = min(bins, key=lambda x: after(x, secs))
         i = b[0].index(min(b[0]))
         b[0][i] += secs
         b[1].append(s)
-    return bins[k - 1][1]
+    # alone suites first (e2e-ci.sh runs them before starting the parallel ones), then longest first
+    return sorted(bins[k - 1][1], key=lambda s: (not is_alone(s, t), -t.get(s, 30.0), s))
+
+
+def is_alone(s, t=None):
+    t = timings() if t is None else t
+    return s in ALONE or t.get(s, 30.0) >= SOLO_SECS
+
+
+def alone(only=None):
+    t = timings()
+    return [s for s in functional(only if only is not None else all_suites()) if is_alone(s, t)]
 
 
 def perf(only=None):
@@ -407,6 +438,8 @@ if __name__ == "__main__":
             if missing:
                 sys.exit(f"unknown suite(s): {' '.join(missing)}")
         print("\n".join(shard(int(sys.argv[2]), int(sys.argv[3]), only)))
+    elif len(sys.argv) in (2, 4) and sys.argv[1] == "--alone":
+        print("\n".join(alone(sys.argv[3].split() if len(sys.argv) == 4 else None)))
     elif len(sys.argv) in (2, 4) and sys.argv[1] == "--perf":
         only = None
         if len(sys.argv) == 4:

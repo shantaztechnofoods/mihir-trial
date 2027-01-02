@@ -337,6 +337,10 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
   const AC = { full: "#22c55e", partial: "#D97706", none: "#ef4444" };
   const AL = { full: "Ready",   partial: "Partial Stock", none: "Waiting" };
+  // fix/scout-bugs-0102 (scout B item 2): green TEXT ("All Ready", "Ready", the stock number) was #22c55e on white =
+  // 2.28:1. Text now uses --ps-ready-ink (pending-stock.css: #166534 light 7:1, #4ade80 dark); tints/borders keep AC.
+  const READY_INK = "var(--ps-ready-ink, #166534)";
+  const ACT = { ...AC, full: READY_INK };
 
   // BOM View Modal
   const BOMModal = viewBOM && bomDefs?.[viewBOM] ? (() => {
@@ -609,7 +613,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
         {/* 2026-12-16 — Stores-owed parts that are in stock again, with the existing Issue now (read-only list) */}
         {/* 2026-12-31 (bug hunt B): a part owed to a machine shows ONCE — in To give below; Parts arrived keeps any other row */}
         <PartsArrivedPanel jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} excludeJobIds={toGiveIds} />
-        <StoreToGive jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} users={allUsers} onReceive={onReceivePendingItem} />{/* 2026-12-31 (owner 10:16): every part the store still owes to a machine */}
+        <StoreToGive jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} users={allUsers} onReceive={onReceivePendingItem} shortfallN={enriched.length} />{/* 2026-12-31 (owner 10:16): every part the store still owes to a machine */}
 
         {/* Summary */}
         <div className="grid grid-cols-3 gap-4">
@@ -694,7 +698,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                               </span>
                             )}
                             <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                                  style={{ background: gSC + "18", color: gSC, border: `1px solid ${gSC}35` }}>
+                                  style={{ background: gSC + "18", color: gStatus === "ready" ? READY_INK : gSC, border: `1px solid ${gSC}35` }}>
                               {gLabel}
                             </span>
                             {machine && (
@@ -748,8 +752,8 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                                 {entry.required} <span className="text-slate-600">{entry.unit}</span>
                               </td>
                               <td className="px-4 py-3">
-                                <span className="text-[10px] font-bold font-mono tabular-nums whitespace-nowrap" style={{ color: AC[entry.avail] }}>
-                                  {entry.liveStock} <span style={{ color: AC[entry.avail] + "99", fontWeight: 400 }}>{entry.unit}</span>
+                                <span className="text-[10px] font-bold font-mono tabular-nums whitespace-nowrap" style={{ color: ACT[entry.avail] }}>
+                                  {entry.liveStock} <span style={{ color: entry.avail === "full" ? READY_INK : AC[entry.avail] + "99", fontWeight: 400 }}>{entry.unit}</span>
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-[10px] font-bold font-mono tabular-nums text-amber-700 whitespace-nowrap">
@@ -757,7 +761,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                               </td>
                               <td className="px-4 py-3">
                                 <span className="text-[9px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
-                                      style={{ background: AC[entry.avail] + "18", color: AC[entry.avail], border: `1px solid ${AC[entry.avail]}35` }}>
+                                      style={{ background: AC[entry.avail] + "18", color: ACT[entry.avail], border: `1px solid ${AC[entry.avail]}35` }}>
                                   {AL[entry.avail]}
                                 </span>
                                 {entry.avail !== "full" && <OrderChip st={pendingOrderStatus(entry.code, pos)} />}

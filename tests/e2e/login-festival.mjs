@@ -52,8 +52,16 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   await p.goto(URL, { waitUntil: "load" });
   await p.locator(".fx--login[data-fx-phase]").waitFor({ state: "attached", timeout: 15000 });
   await p.screenshot({ path: `${SHOTS}/login-fx-${w}-0s.png` });
-  const logo0 = await rectOf(".lg-poster .lg-logo2d");
   const paint = await p.evaluate(() => { const fx = document.querySelector(".fx--login"); return { ms: Number(fx.dataset.fxPaintMs), phase: fx.dataset.fxPhase, noSleigh: fx.classList.contains("fx-no-sleigh"), band: getComputedStyle(fx).getPropertyValue("--fx-top-h") }; });
+  // 2027-01-02 (CI flake "logo timing", owner 12:01): the flat logo has its own 0.9 s entrance (lg-logo-in: scale .97 →
+  // 1, translateY 10 → 0). Read right when the festive layer attached, its box was sometimes mid-entrance ({w:803}
+  // vs {w:806} settled: a 3 px "move" that is the logo's own intro, not the festival). The start box is now read
+  // once that entrance has finished; every later position check compares against it with the same 2 px tolerance.
+  await p.evaluate(() => Promise.race([
+    Promise.all((document.querySelector(".lg-poster .lg-logo2d")?.getAnimations() || []).map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]));
+  const logo0 = await rectOf(".lg-poster .lg-logo2d");
   ok(`${w}: the festive scene paints in one short step (< 50 ms)`, paint.ms >= 0 && paint.ms < 50, JSON.stringify(paint));
   ok(`${w}: the scene waits for the logo (hold) or is already flying`, ["hold", "flight"].includes(paint.phase) && !paint.noSleigh, JSON.stringify(paint));
   // Santa takes off once the 3D logo is up (its shader compile would otherwise freeze a moving sleigh)

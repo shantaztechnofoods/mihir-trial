@@ -117,6 +117,9 @@ export { safeList };
 const DATE_FMT = (() => { try { return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", year: "numeric" }); } catch { return null; } })();
 const TIME_FMT = (() => { try { return new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }); } catch { return null; } })();
 const when = (iso) => { const t = Date.parse(iso || ""); return Number.isNaN(t) || !TIME_FMT ? "" : TIME_FMT.format(t); };
+// 2027-01-02 (owner 13:32, dead buttons): a tile that links to a page this role cannot open stays (never hidden) and
+// now says why instead of looking like a dead button (hover on a PC, screen reader on a phone).
+const VIEW_ONLY_TIP = "View only — your role cannot open this page";
 
 export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLog = [], pendingLog = [], followUps = [], handovers = [], pendingHandoverItems = [], onNavigate, settings = SETTINGS_DEFAULTS, canView = null,
   // 2026-11-05 — opens Machine Tracker on one of its filters ("active",
@@ -233,7 +236,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     if (!k || !shown.has(label)) return null;
     const hasStatus = "alert" in k && (k.alert || Number(String(k.value).replace(/[^\d.]/g, "")) !== 0);
     return (
-      <button key={k.label} type="button" onClick={() => go(k.nav)} aria-disabled={!canOpen(k.nav) || undefined}
+      <button key={k.label} type="button" onClick={() => go(k.nav)} aria-disabled={!canOpen(k.nav) || undefined} title={canOpen(k.nav) ? undefined : VIEW_ONLY_TIP}
         className="dv2-kpi" data-kpi={k.label} data-alert={k.alert ? "" : undefined} style={{ cursor: canOpen(k.nav) ? undefined : "default" }}>
         <span className="dv2-kpi-top">
           <CountUpValue value={k.value} className="dv2-kpi-v" intro="dash" />
@@ -332,7 +335,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
             {/* Alerts row */}
             <div className="dv2-health">
               {health.map((a) => (
-                <button key={a.label} type="button" onClick={() => go(a.nav)} aria-disabled={!canOpen(a.nav) || undefined} style={{ cursor: canOpen(a.nav) ? undefined : "default" }}
+                <button key={a.label} type="button" onClick={() => go(a.nav)} aria-disabled={!canOpen(a.nav) || undefined} title={canOpen(a.nav) ? undefined : VIEW_ONLY_TIP} style={{ cursor: canOpen(a.nav) ? undefined : "default" }}
                   className="dv2-ht" data-tone={a.tone} data-on={a.n > 0 || undefined} data-health={a.label}>
                   <CountUpValue value={a.n} className="dv2-ht-n" intro="dash" />
                   <span className="dv2-ht-t">

@@ -8,6 +8,7 @@
 //      serials; no 3D button on board cards; the single Ready machine stays separate.
 //   3. Ready login, Ready machines: ONE card, photos side by side, each member keeps its own row; single stays separate.
 //   4. Laptop 1366: the members stand side by side inside the card (Trial login + admin Ready).
+//   5. (owner 2027-01-02 14:35) phone: ONE row per member (photo, model + S/N, chip), all closed; a tap opens ONE member.
 //   Every case: taps >= 44 px on the photo buttons, header text >= 12 px, no horizontal scroll, no layout shift after
 //   images load (card height stable), no page errors. 360 / 390 / 1366.
 // Run: E2E_BASE=http://localhost:5183/ node tests/e2e/joined-one-card-2.mjs   (dist built with VITE_USE_SUPABASE=false)
@@ -59,6 +60,12 @@ const photoRow = (g) => g.locator("[data-mt-group-photo]").evaluateAll((els) => 
 const visibleIn = (loc, sel) => loc.locator(sel).evaluateAll((els) => els.filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").length);
 // no layout shift: card height the same before and after a wait (images decode, late renders)
 const stableHeight = async (p, g) => { const a = (await g.boundingBox())?.height; await p.waitForTimeout(900); const b = (await g.boundingBox())?.height; return { a, b, ok: !!a && Math.abs(a - b) < 1 }; };
+// 2027-01-02 (owner 14:35): on a phone a member's full card sits behind its row — open it (no-op on a laptop, all open)
+const openMember = async (g, id) => {
+  const row = g.locator(`[data-mt-group-row="${id}"]`);
+  if (await row.count() && (await row.getAttribute("aria-expanded")) !== "true") { await row.click(); await g.page().waitForTimeout(250); }
+};
+const panelShown = (g, id) => g.locator(`[data-mt-group-panel="${id}"]`).evaluate((e) => !!e.getClientRects().length);
 const membersSideBySide = (g) => g.locator("[data-mt-group-member]").evaluateAll((els) => {
   const r = els.map((e) => e.getBoundingClientRect()); return r.length === 2 && Math.abs(r[0].top - r[1].top) < 2 && r[1].left >= r[0].right - 1;
 });
@@ -82,8 +89,30 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
       && (await g.locator(".mjg-photos [data-m3d-open]").evaluateAll((els) => els.every((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })))
       && await g.locator(".mjg-photos [data-time-ring]").count() === 2);
     ok(tag + "member photos rest (the same photo is at the top)", await visibleIn(g.locator(".mjg-members"), "[data-m3d-open]") === 0);
+    if (W < 1024) {
+      // 2027-01-02 (owner 14:35): compact — ONE row per member, all closed; a row opens ONE member's full card at a time
+      const h0 = (await g.boundingBox())?.height;
+      const rows = g.locator("[data-mt-group-row]");
+      ok(tag + "compact: one row per member, all closed by default", await rows.count() === 2
+        && !(await panelShown(g, 51)) && !(await panelShown(g, 52)) && (await rows.evaluateAll((els) => els.every((e) => e.getAttribute("aria-expanded") === "false"))));
+      ok(tag + "compact: each row shows model + S/N and a status chip, 44 px+ tall", /M-10 · S\/N SZKM-T1/.test(await rows.nth(0).innerText()) && /R-10 · S\/N SZKR-T1/.test(await rows.nth(1).innerText())
+        && await g.locator("[data-mt-group-row] [data-mt-group-chip]").count() === 2
+        && (await rows.evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44))));
+      ok(tag + "compact: no member button shows while closed", await visibleIn(g.locator(".mjg-members"), "[data-staff-issue]") === 0);
+      await rows.nth(0).click(); await p.waitForTimeout(250);
+      ok(tag + "compact: tapping M-10 opens M-10 only", await panelShown(g, 51) && !(await panelShown(g, 52)) && (await rows.nth(0).getAttribute("aria-expanded")) === "true");
+      await rows.nth(1).click(); await p.waitForTimeout(250);
+      ok(tag + "compact: tapping R-10 opens R-10 and closes M-10 (one at a time)", !(await panelShown(g, 51)) && await panelShown(g, 52));
+      await rows.nth(1).click(); await p.waitForTimeout(250);
+      ok(tag + "compact: tapping R-10 again closes it", !(await panelShown(g, 51)) && !(await panelShown(g, 52)));
+      if (W === 390) console.log(`INFO 390 Trial joined card height closed: ${Math.round(h0)} px; page scroll height: ${await p.evaluate(() => Math.max(document.documentElement.scrollHeight, ...[...document.querySelectorAll("main, [class*=overflow-y-auto], [class*=overflow-auto]")].map((e) => e.scrollHeight)))} px`);
+      ok(tag + "compact: the closed card is short (under 520 px; was 892 px with every member printed)", !!h0 && h0 < 520, String(h0));
+    } else {
+      ok(tag + "laptop: no member rows, every member open", await g.locator("[data-mt-group-row]").count() === 0 && await panelShown(g, 51) && await panelShown(g, 52));
+    }
     for (const id of [51, 52]) {
       const mem = g.locator(`[data-mt-group-member="${id}"]`);
+      await openMember(g, id);
       ok(tag + `member ${id} keeps Report Issue, Put on hold and Jobs`, await visibleIn(mem, `[data-staff-issue="${id}"]`) === 1
         && (await mem.getByRole("button", { name: /Put on hold/ }).count()) === 1 && await visibleIn(mem, `[data-staff-jobs-row="${id}"]`) === 1);
     }
@@ -109,10 +138,11 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
     await g.scrollIntoViewIfNeeded().catch(() => {});
     const pr = await photoRow(g);
     ok(tag + "both photos side by side at the top", pr.n === 2 && pr.sameRow && pr.leftToRight && pr.inside && pr.withImg, JSON.stringify(pr));
-    ok(tag + "member photos rest", await visibleIn(g.locator(".mjg-members"), "[data-bom-photo]") === 0);
+    ok(tag + "member photos rest", await visibleIn(g.locator(".mjg-panel"), "[data-bom-photo]") === 0);
     ok(tag + "no 3D button on board cards (owner rule)", await g.locator("[data-m3d-open]").count() === 0);
     for (const id of [41, 42]) {
       const mem = g.locator(`[data-mt-group-member="${id}"]`);
+      await openMember(g, id);
       const btns = (await mem.locator("button").evaluateAll((els) => els.filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()))).join(" | ");
       ok(tag + `member ${id} keeps Dispatch, Customer report, History, Edit serials`, /Dispatch/.test(btns) && await mem.locator("[data-card-customer-report]").count() === 1
         && await mem.locator("[data-card-history]").count() === 1 && await mem.locator("[data-machine-serials-btn]").count() === 1, btns.slice(0, 200));
@@ -137,6 +167,10 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
     const pr = await photoRow(g);
     ok(tag + "both photos side by side at the top", pr.n === 2 && pr.sameRow && pr.leftToRight && pr.inside && pr.withImg, JSON.stringify(pr));
     ok(tag + "each member keeps its own row", await g.locator('[data-staff-ready-row="41"]').count() === 1 && await g.locator('[data-staff-ready-row="42"]').count() === 1);
+    if (W < 1024) {
+      await openMember(g, 42);
+      ok(tag + "compact: tapping R-10 shows its Ready row", await visibleIn(g, '[data-staff-ready-row="42"]') === 1 && !(await panelShown(g, 41)));
+    }
     ok(tag + "no Finish → Ready on a Ready card", await g.locator("[data-mt-group-finish]").count() === 0);
     ok(tag + "the single Ready machine stays its own card", await list.locator('[data-staff-ready-row="43"]').count() === 1 && await p.locator('[data-mt-group] [data-staff-ready-row="43"]').count() === 0);
     const sh = await stableHeight(p, g); ok(tag + "no layout shift (card height stable)", sh.ok, JSON.stringify(sh));

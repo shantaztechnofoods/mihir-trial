@@ -148,10 +148,11 @@ export function DispatchPanel({ machineLog, api, ui, openSheet, staff = false })
               <ul className="flex flex-col gap-2">
                 {ready.map((m) => (
                   <li key={m.id} data-ready-dispatch-row={m.id} className="flex items-center gap-3 rounded-xl border px-3 py-2" style={{ borderColor: "rgba(17,24,39,0.10)" }}>
-                    <div className="min-w-0 flex-1">
+                    {/* 2027-01-02 (owner 13:32): the machine name opens the "Ready to dispatch" sheet (what this is + key facts + Dispatch / View report; hosted by dispatchLazy.jsx) */}
+                    <button type="button" data-ready-info-open={m.id} onClick={() => openSheet(m, true)} className="min-w-0 flex-1 min-h-[44px] text-left rounded-lg">
                       <div className="text-[15px] font-black text-slate-800 truncate">{m.bomKey}{m.serialNo ? ` · ${m.serialNo}` : ""}</div>
-                      <div className="text-[13px] text-slate-500 truncate">{m.bomLabel || ""}{m.completedDate ? ` · Ready ${rptFmtD(m.completedDate)}` : ""}</div>
-                    </div>
+                      <div className="text-[13px] text-slate-500 truncate">{m.bomLabel || ""}{m.completedDate ? ` · Ready ${rptFmtD(m.completedDate)}` : ""}<span className="text-emerald-700 font-bold"> · Details ›</span></div>
+                    </button>
                     <ReadyRowButton machine={m} openSheet={openSheet} />
                   </li>
                 ))}

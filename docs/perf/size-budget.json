@@ -526,6 +526,11 @@
    "raw": 18348,
    "gz": 5811
   },
+  "src/modules/bom/BomPaperPreview.jsx": {
+   "kind": "page",
+   "raw": 6552,
+   "gz": 3321
+  },
   "src/modules/bom/BomWhyAsk.jsx": {
    "kind": "page",
    "raw": 4980,
@@ -721,6 +726,11 @@
    "raw": 7447,
    "gz": 3430
   },
+  "src/modules/machine-tracker/ReadyInfoSheet.jsx": {
+   "kind": "page",
+   "raw": 6340,
+   "gz": 3236
+  },
   "src/modules/machine-tracker/ReadyMachinesPopup.jsx": {
    "kind": "page",
    "raw": 3457,
@@ -740,6 +750,11 @@
    "kind": "page",
    "raw": 6396,
    "gz": 3102
+  },
+  "src/modules/machine-tracker/StartProductionModals.jsx": {
+   "kind": "page",
+   "raw": 12054,
+   "gz": 4420
   },
   "src/modules/machine-tracker/StoreDeskMore.jsx": {
    "kind": "page",
@@ -871,6 +886,11 @@
    "raw": 3920,
    "gz": 2259
   },
+  "src/modules/trial-certificate/TcPaperAssist.jsx": {
+   "kind": "page",
+   "raw": 4708,
+   "gz": 2662
+  },
   "src/modules/trial-certificate/TcPaperFields.jsx": {
    "kind": "page",
    "raw": 7717,
@@ -995,6 +1015,11 @@
    "kind": "page",
    "raw": 3532,
    "gz": 2341
+  },
+  "src/utils/backgroundSaves.js": {
+   "kind": "page",
+   "raw": 3276,
+   "gz": 2274
   },
   "src/utils/imageResize.js": {
    "kind": "page",

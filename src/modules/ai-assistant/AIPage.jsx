@@ -160,7 +160,7 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
                 aria-label="Ask the AI assistant" placeholder="Ask about inventory, POs, vendors..."
                 className="flex-1 min-w-0 rounded-lg px-3 py-2.5 text-[13px] outline-none"
                 style={{ background: "var(--surface-base)", border: "1px solid var(--border-rim)", color: "var(--text)" }} />
-              <Btn variant="primary" size="sm" className="flex-shrink-0" onClick={() => send(input)}>Send ↗</Btn>
+              <Btn variant="primary" size="sm" className="flex-shrink-0" onClick={(e) => { if (!input.trim()) { e.currentTarget.parentElement?.querySelector("input")?.focus(); return; } send(input); }}>Send ↗</Btn>{/* 2027-01-02 (owner 13:32): an empty Send did nothing — it now puts the cursor in the question box */}
             </div>
           </div>
         </div>

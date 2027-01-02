@@ -39,8 +39,13 @@ run_one(){ local s=$1 t0 rc; t0=$(date +%s)
   wait $pid; rc=$?; kill -KILL -- "-$pid" 2>/dev/null
   echo "$rc $(( $(date +%s) - t0 ))" >"$LOGS/$s.rc"; }
 SOLO=" frame-budget dashboard-3d-phone-4x inp-guard page-speed "   # frame-time suites run alone, after the others (no second browser on the box)
+# 2027-01-02: suites that must never have a second browser beside them (e2e-pick.py --alone: 300 s+ or ALONE, e.g.
+# mt-premium-live) run FIRST, one at a time; e2e-pick.py balances the shard as "every lane waits for them".
+if [ "$SHARD" != perf ]; then ALONE=" $(python3 scripts/e2e-pick.py --alone | tr '\n' ' ')" || { echo "::error::cannot list the alone suites"; exit 1; }; else ALONE=" "; fi
+for s in "${SUITES[@]}"; do [[ "$ALONE" == *" $s "* ]] && run_one "$s"; done
 for s in "${SUITES[@]}"; do
   [[ "$SOLO" == *" $s "* ]] && continue
+  [[ "$ALONE" == *" $s "* ]] && continue
   while [ "$(jobs -rp | wc -l)" -ge $(( PAR + 1 )) ]; do wait -n 2>/dev/null || true; done   # +1: the preview server
   run_one "$s" &
 done
