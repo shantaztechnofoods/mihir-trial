@@ -25,6 +25,7 @@ const seed = () => {
   const h = (n) => new Date(Date.now() - n * 3600e3).toISOString();
   const pw = (s) => btoa(unescape(encodeURIComponent(s)));
   localStorage.clear();
+  for (const k of ["mt-rack", "mt-deck", "dash-overview", "dash-stock", "dash-approvals", "dash-blocking", "dash-active", "dash-movements"]) localStorage.setItem(`erp_admin_fold:${k}`, "1");   // 2027-01-02 (owner 11:41): this suite checks what is INSIDE the admin phone folds, so they start open (a remembered Show); tests/e2e/admin-phone.mjs guards the folded default
   localStorage.setItem("erp_users", JSON.stringify([
     { id: "super_admin_001", username: "admin", password: pw("admin123"), fullName: "Super Admin", role: "super_admin", status: "active" },
     { id: "u_store", username: "store", password: pw("store123"), fullName: "Store Keeper", role: "Store Manager", status: "active" },
@@ -215,8 +216,8 @@ for (const [role, user, pass] of ROLES) for (const [W, H] of WIDTHS) {
   if (W < 600) {
     const nav = await p.evaluate(() => { const n = document.querySelector("nav.mobile-tabbar"); if (!n) return null; const r = n.getBoundingClientRect(); return { fixed: getComputedStyle(n).position === "fixed", bottom: Math.round(innerHeight - r.bottom), w: Math.round(r.width), links: n.querySelectorAll("button, a").length }; });
     ok(`${tag}: bottom nav untouched (fixed at the bottom, full width)`, nav && nav.fixed && nav.bottom === 0 && nav.w === W && nav.links >= 2, JSON.stringify(nav));
-    const ob = admin ? await p.evaluate(() => { const r = [...document.querySelectorAll("[data-owner-brief] [data-brief]")].map((e) => e.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.left))).size === 1 && r.every((x) => x.height >= 44 && x.right <= innerWidth); }) : true;
-    ok(`${tag}: phone stack — Owner Brief one column, cards full width`, ob && await p.evaluate(() => { const cs = [...document.querySelectorAll(".dv2-card")].map((e) => e.getBoundingClientRect()); return cs.length > 0 && cs.every((r) => r.left >= 0 && r.right <= innerWidth + 0.5) && new Set(cs.map((r) => Math.round(r.left))).size === 1; }));
+    const ob = admin ? await p.evaluate(() => { const r = [...document.querySelectorAll("[data-owner-brief] [data-brief]")].map((e) => e.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.left))).size === 2 && r.every((x) => x.height >= 44 && x.right <= innerWidth); }) : true;   // 2027-01-02 (owner 11:41, admin phone): Owner Brief count tiles two per row (was one column)
+    ok(`${tag}: phone stack — Owner Brief two per row, cards full width`, ob && await p.evaluate(() => { const cs = [...document.querySelectorAll(".dv2-card")].map((e) => e.getBoundingClientRect()); return cs.length > 0 && cs.every((r) => r.left >= 0 && r.right <= innerWidth + 0.5) && new Set(cs.map((r) => Math.round(r.left))).size === 1; }));
   }
   // 12 px text floor (§0, 2026-12-10; 2026-12-18: v2 hints / codes / tags / counts were 11.5 px).
   const tiny = await p.evaluate(() => { const root = document.querySelector("#dv2"); if (!root) return ["no #dv2"]; const out = []; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

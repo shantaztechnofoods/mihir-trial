@@ -106,7 +106,7 @@ import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx
 import { useDeptTake, takeAcceptTitle, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 import { isStorePartSerialEditor } from "./storePartSerials.js";
-import { makeFastSheet, loadFast, prefetchOnIdle } from "./fastCore.js"; import { MtSavingPill } from "./MtSavingPill.jsx";   // 2027-01-01 (owner 16:08): fast buttons — the sheet closes on Confirm, the save runs on behind a small "Saving…" pill
+import { makeFastSheet, loadFast, prefetchOnIdle } from "./fastCore.js"; import { MtSavingPill } from "./MtSavingPill.jsx"; import { useAdminFold } from "../../shared/ui/AdminFold.jsx";   // 2027-01-02 (owner 11:41): admin phone folds + compact cards (shared/ui/admin-fold-mt.css)   // 2027-01-01 (owner 16:08): fast buttons — the sheet closes on Confirm, the save runs on behind a small "Saving…" pill
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -993,6 +993,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // hold / late, remarks and EVERY button stay); the stepper's circles / labels open with the
   // card's own "Details" toggle. Laptop cards are unchanged (toggle not rendered, CSS ≤ 767 px).
   const phoneWidth = usePhoneWidth();
+  const rackFold = useAdminFold("mt-rack", isAdminUser && phoneWidth), deckFold = useAdminFold("mt-deck", isAdminUser && phoneWidth);   // 2027-01-02 (owner 11:41): Admin / Super Admin phone — Rack view + Factory line fold behind one bar each (shared/ui/AdminFold.jsx)
   const [cardDetails, setCardDetails] = useState(() => new Set());
   const toggleCardDetails = (id) => setCardDetails((prev) => { const n = new Set(prev); const k = String(id); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   // 2026-11-03 — ARRIVAL ALERT (client-side only, nothing stored but the
@@ -2965,7 +2966,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             as Production Head or as the Assembly floor login (2026-11-04). */}
         {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk || rackOnlyView) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
         {idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk || rackOnlyView) : mtTab === "production") && (
-        <div data-mt-rack-section data-staff-section={rackOnlyView ? "On the rack for you" : undefined}>{/* 2027-01-01 (owner 12:13): Mechanical's rack = this view; the section name keeps My work today / bell jumps */}
+        <div data-mt-rack-section data-staff-section={rackOnlyView ? "On the rack for you" : undefined}>{rackFold.bar({ title: "Production Rack View", count: onRackMachines.length, tone: "ink", sub: "Racks, empty units, Fill Rack and Send" })}{/* 2027-01-01 (owner 12:13): Mechanical's rack = this view; the section name keeps My work today / bell jumps */}
           {rackOnlyView && (handovers || []).filter((h) => isAwaitingRelease(h) && myDepartments.includes(h.toDepartment)).map((h) => ({ h, m: (machineLog || []).find((x) => sameId(x.id, h.machineId)) || null })).filter(({ m }) => !m || !m.rackSlot).map(({ h, m }) => (   /* a parked machine with no rack unit recorded (old data) still shows, so it can be taken */
             <div key={h.id} className="mt-card no-lift wu-card mb-2 p-3" data-rack-loose={h.id} data-mt-mid={(m && m.id) || h.machineId}>
               <div className="text-[14px] font-black">{(m && m.bomKey) || h.bomKey}{(m && m.serialNo) || h.serialNo ? ` · S/N ${(m && m.serialNo) || h.serialNo}` : ""}</div>
@@ -3550,7 +3551,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {/* 2026-12-25 10:37 (owner: "I build the BOM from the top, I see the Rack right below it, keep it the same"): the page keeps its
             ORIGINAL order (Issue a BOM on top, Production Rack View below it, then the rest); the Factory line + Needs action
             are ONE compact block directly above the machine list. Department heads see it too (their own scoped lists). */}
-        {deckOn && <div className="mtf-deck" data-mtf-deck>
+        {deckOn && <div className="mtf-deck" data-mtf-deck>{deckFold.bar({ title: "Factory line", count: pendingAccept.length + onHold.length, tone: pendingAccept.length + onHold.length ? "wait" : "ok", sub: `${active.length} in production · ${pendingAccept.length} to accept · ${onHold.length} on hold · ${completed.length} ready` })}
         {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown, all: machineLog }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease} deptOf={ownerOf}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} noData={!dataReady} />
         )} />}

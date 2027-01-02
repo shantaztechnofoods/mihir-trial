@@ -29,6 +29,7 @@
     "shared/format.js",
     "shared/motion/firstShow.js",
     "shared/settingsDefaults.js",
+    "shared/ui/AdminFold.jsx",
     "shared/ui/Count.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx",

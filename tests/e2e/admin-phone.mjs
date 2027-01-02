@@ -9,6 +9,12 @@
 //   * (a box drawn smaller, such as the 28 px stepper chip, passes when its tap area is 44 × 44 — mt-card-guards-3's check);
 //   * Machine Tracker admin card: the Jobs row buttons share one row, ≥ 44 px, no label cut off; every card button is
 //     still on the card (nothing hidden).
+// 2027-01-02 (owner 11:41: "एडमिन डैशबोर्ड के लिए आपको जो करना पड़े वो कर लो, अच्छा रहना चाहिए फोन में") — compact admin phone:
+//   * at 390 the Dashboard and Machine Tracker pages are at least 40 % shorter than on main 449309d4 (same seed, same login);
+//   * every fold bar (shared/ui/AdminFold.jsx) says what is inside with a count, opens with one tap (its buttons become
+//     visible and tappable), closes again; the key buttons inside are all reachable (NOTHING removed);
+//   * Machine Tracker's "Rack ↓" chip opens the folded Production Rack View by itself;
+//   * laptop (1366) and the other roles (Production head, Department staff) at 390 get no fold bar at all (unchanged).
 import fs from "fs";
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
 import { BASE, makeOk, settle, track } from "./lib/helpers.mjs";
@@ -19,6 +25,24 @@ const { ok, done } = makeOk();
 const b = track(await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] }));
 const PAGES = ["Dashboard", "Machine Tracker", "Item Master", "Pending Stock", "Order Pipeline", "User Management"];
 const WIDTHS = (process.env.AP_WIDTHS || "390 360").split(/\s+/).map(Number);
+// Page height (main scroller) at 390 before the compact admin phone view: main 449309d4, this seed, the app opened at
+// phone width (reloaded after the resize, as a real phone opens it: the Production line panel is then folded by its
+// own phone default), measured 2027-01-02. Target (owner): at least 40 % shorter.
+const BEFORE = { "Super Admin": { Dashboard: 3496, "Machine Tracker": 5290 }, Admin: { Dashboard: 3496, "Machine Tracker": 5290 } };
+// Buttons that live inside the folded sections: every one must be visible once its bar is tapped (nothing removed).
+const INSIDE = {
+  Dashboard: [/^Order →$/, /^Review →$/, /^Update →$/, /^View All →$/, /^Open Pipeline →$/, /^View Pending →$/, /^View Tracker →$/, /^Full Ledger →$/, /^Open Machine Tracker →$/],
+  "Machine Tracker": [/Fill Rack$/, /^M-10 \(1\): /, /^Pending Acceptance/, /^On HOLD/, /^Active Builds\s+\d/, /^Pending Jobs\s+\d/],
+};
+const pageHeight = (p) => p.evaluate(() => (document.querySelector("main .overflow-y-auto") || document.scrollingElement).scrollHeight);
+const visibleNames = (p) => p.evaluate(() => [...document.querySelectorAll("main button, main [role=button], main a[href]")].filter((e) => {
+  const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false;
+  for (let a = e; a; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.display === "none" || cs.visibility === "hidden") return false; }
+  return true; }).map((e) => (e.getAttribute("aria-label") || e.innerText || "").trim().replace(/\s+/g, " ")));
+const bars = (p) => p.evaluate(() => [...document.querySelectorAll("[data-apc-bar]")].map((b) => ({ id: b.getAttribute("data-apc-bar"), open: b.getAttribute("aria-expanded") === "true",
+  text: (b.innerText || "").replace(/\s+/g, " ").trim(), h: Math.round(b.getBoundingClientRect().height), count: !!b.querySelector(".apc-count") })));
+const foldButtons = (p, id) => p.evaluate((id) => { const f = document.querySelector(`[data-apc-fold="${id}"]`); if (!f) return -1;
+  return [...f.querySelectorAll("button")].filter((e) => !e.hasAttribute("data-apc-bar") && e.getBoundingClientRect().height > 1 && getComputedStyle(e).visibility !== "hidden").length; }, id);
 
 // Everything the finger or eye meets on the open page (the closed phone menu, off to the left, is not on the page).
 const measure = (p) => p.evaluate(async () => {
@@ -58,6 +82,7 @@ for (const [user, pass, who] of [["admin", "admin123", "Super Admin"], ["office"
     await p.getByRole("button", { name: "Sign In" }).click();
     await p.locator("#login-username").waitFor({ state: "detached", timeout: 15000 }).catch(() => {}); await settle(p, 1500);
     await p.setViewportSize({ width: W, height: 800 }); await settle(p, 800);
+    await p.reload({ waitUntil: "networkidle" }); await settle(p, 1500);   // open the app AT phone width, as a phone does (the session survives)
     await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
     const t = `${who} ${W}: `;
     for (const label of PAGES) {
@@ -68,6 +93,15 @@ for (const [user, pass, who] of [["admin", "admin123", "Super Admin"], ["office"
         ok(t + "menu — every item is at least 44 px tall", menuSmall.length === 0, menuSmall.join(" | "));
       }
       await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${label}`) }).first().click(); await settle(p, 1800);
+      if (INSIDE[label]) {
+        const bs = await bars(p);
+        ok(t + `${label} — long sections fold behind a bar with a count (${bs.map((x) => x.id).join(", ")})`, bs.length >= (label === "Dashboard" ? 6 : 2) && bs.every((x) => !x.open && x.count && x.h >= 52), JSON.stringify(bs));
+        if (W === 390) {
+          const h = await pageHeight(p), was = BEFORE[who][label];
+          ok(t + `${label} — page at least 40 % shorter: ${h} px <= ${Math.floor(was * 0.6)} (was ${was})`, h <= was * 0.6, String(h));
+          if (who === "Super Admin") await p.screenshot({ path: `${process.env.SHOT_DIR || "/tmp"}/admin-phone-${label === "Dashboard" ? "dash" : "mt"}-${W}-folded.png` }).catch(() => {});
+        }
+      }
       const m = await measure(p);
       ok(t + `${label} — no sideways scroll`, m.sideways <= 1, String(m.sideways));
       ok(t + `${label} — nothing sticks out past the screen edge`, m.off.length === 0, m.off.slice(0, 6).join(" | "));
@@ -85,10 +119,53 @@ for (const [user, pass, who] of [["admin", "admin123", "Super Admin"], ["office"
         ok(t + "MT — Jobs row: its buttons share one row, ≥ 44 px, no label cut off", cards.every((c) => c.jobs === 0 || (c.jobs > 2 || c.jobsRows === 1) && c.jobsMinH >= 43.5 && !c.jobsClipped), JSON.stringify(cards));
         ok(t + "MT — every card keeps all its buttons (≥ 8 each: nothing hidden)", cards.every((c) => c.buttons >= 8), JSON.stringify(cards.map((c) => c.buttons)));
         if (W === 390 && who === "Super Admin") { const c = p.locator(".mt-list-card").first(); await c.scrollIntoViewIfNeeded(); await c.screenshot({ path: `${process.env.SHOT_DIR || "/tmp"}/admin-phone-card-${W}.png` }).catch(() => {}); }
+        // the "Rack ↓" jump opens the folded Production Rack View by itself
+        const jump = p.locator("[data-mt-jump-rack]:visible").first();
+        if (await jump.count()) {
+          await jump.click({ timeout: 4000 }).catch(() => {}); await settle(p, 900);
+          ok(t + "MT — the Rack ↓ chip opens the folded Production Rack View", await p.locator('[data-apc-fold="mt-rack"][data-apc-open="1"]').count() === 1 && await p.locator("[data-mt-rack-section] [data-slot], [data-mt-rack-section] button:not([data-apc-bar])").first().isVisible().catch(() => false));
+          await p.locator('[data-apc-bar="mt-rack"]').click().catch(() => {}); await settle(p, 500, 120);   // folded again for the checks below
+        }
+      }
+      if (INSIDE[label]) {
+        // one tap per bar opens it (its buttons show), a second tap folds it again; with all open every key button is there
+        const ids = (await bars(p)).map((x) => x.id);
+        const before = await Promise.all(ids.map((id) => foldButtons(p, id)));
+        ok(t + `${label} — a folded section shows no button but its bar`, before.every((n) => n === 0), JSON.stringify(before));
+        for (const id of ids) { await p.locator(`[data-apc-bar="${id}"]`).click({ timeout: 4000 }).catch(() => {}); await settle(p, 500, 120); }
+        const after = await Promise.all(ids.map((id) => foldButtons(p, id)));
+        ok(t + `${label} — one tap on each bar opens it: its buttons are there (${after.join(", ")})`, after.every((n) => n >= 1) && (await bars(p)).every((x) => x.open), JSON.stringify(after));
+        const names = await visibleNames(p);
+        const lost = INSIDE[label].filter((rx) => !names.some((n) => rx.test(n))).map(String);
+        ok(t + `${label} — every key button inside the folds is reachable (${INSIDE[label].length})`, lost.length === 0, lost.join(" | "));
+        const m2 = await measure(p);
+        ok(t + `${label} (all open) — no sideways scroll, nothing off the edge, taps ≥ 44`, m2.sideways <= 1 && m2.off.length === 0 && m2.small.length === 0, JSON.stringify([m2.sideways, m2.off.slice(0, 3), m2.small.slice(0, 4)]));
+        if (W === 390 && who === "Super Admin") await p.screenshot({ path: `${process.env.SHOT_DIR || "/tmp"}/admin-phone-${label === "Dashboard" ? "dash" : "mt"}-${W}-open.png` }).catch(() => {});
+        for (const id of ids) { await p.locator(`[data-apc-bar="${id}"]`).click({ timeout: 4000 }).catch(() => {}); await settle(p, 400, 100); }
+        ok(t + `${label} — a second tap folds each section again`, (await bars(p)).every((x) => !x.open));
       }
     }
     ok(t + "no page error", errs.length === 0, errs.join(" | "));
     await ctx.close();
   }
+}
+// laptop (Super Admin 1366) and the other roles on a phone (Production head, Department staff): no fold bar anywhere
+for (const [user, pass, who, W] of [["admin", "admin123", "Super Admin", 1366], ["mech", "mech123", "Production", 390], ["staff", "staff123", "Department Staff", 390]]) {
+  const ctx = await b.newContext({ viewport: { width: 1200, height: 900 } });
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(String(e).slice(0, 200)));
+  await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(`(${seedSrc})()`); await p.reload({ waitUntil: "networkidle" });
+  await p.locator("#login-username").fill(user); await p.locator("#login-password").click(); await p.locator("#login-password").fill(pass);
+  await p.getByRole("button", { name: "Sign In" }).click();
+  await p.locator("#login-username").waitFor({ state: "detached", timeout: 15000 }).catch(() => {}); await settle(p, 1500);
+  await p.setViewportSize({ width: W, height: 800 }); await settle(p, 800);
+  for (const label of ["Dashboard", "Machine Tracker"]) {
+    if (W < 768) { await p.locator("[data-nav-more]").click().catch(() => {}); await settle(p, 500, 120); }
+    const item = p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${label}`) }).first();
+    if (!(await item.count())) { if (W < 768) await p.keyboard.press("Escape"); continue; }
+    await item.evaluate((e) => e.click()); await settle(p, 1800);
+    ok(`${who} ${W}: ${label} — unchanged: no fold bar`, (await p.locator("[data-apc-bar], [data-apc-fold]").count()) === 0);
+  }
+  ok(`${who} ${W}: no page error`, errs.length === 0, errs.join(" | "));
+  await ctx.close();
 }
 await done(b);

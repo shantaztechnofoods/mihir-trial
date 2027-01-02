@@ -1,0 +1,57 @@
+/* src/shared/ui/admin-fold-mt.css — Machine Tracker for an Admin / Super Admin on a PHONE
+   (owner 2027-01-01 19:21 / 19:23 + 2027-01-02 11:41, see the PR). Layout / look only. It rides in the small AdminFold
+   CSS chunk (imported by AdminFold.jsx, loaded with the page, so nothing moves after the first paint) and keeps the
+   Machine Tracker page CSS chunk inside its size budget.
+   .mtf-flow.mtf-admin is rendered only for isAdminUser (MachinePage: staffMode = !isAdminUser), and every rule sits in
+   the phone media query, so a laptop and every other role are unchanged. Every card button stays on the card. */
+@media (max-width: 767px) {
+  /* one tighter rhythm: 12 px between the sections (was 20) */
+  html body .mt-premium .mtf-flow.mtf-admin > :not([hidden]) ~ :not([hidden]) { margin-top: 12px; }
+  html body .mt-premium .mtf-flow.mtf-admin .wu-rows-host > :not([hidden]) ~ :not([hidden]) { margin-top: 12px; }
+  /* the Rack view's loading box is the folded bar's size, so nothing jumps when the section arrives */
+  html body .mt-premium .mtf-flow.mtf-admin .mt-idle-rack { min-height: 64px !important; }
+  /* the two folded sections (AdminFold bars) sit in the page rhythm */
+  html body .mt-premium .mtf-flow.mtf-admin [data-apc-fold][data-apc-open="0"] { padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; min-height: 0 !important; }
+  html body .mt-premium .mtf-flow.mtf-admin > [data-apc-fold] { margin-top: 10px !important; }
+
+  /* the Factory line bar's line may take two lines rather than cut off */
+  html body .mt-premium .mtf-flow.mtf-admin [data-apc-bar] .apc-bar-s { white-space: normal; }
+  /* "What to do now": the count tiles stay on top; a little less air under its heading */
+  html body .mt-premium .mtf-flow.mtf-admin .adp-head { margin-bottom: 8px; }
+  /* the list heading keeps "All Machines (N)" on its own line end instead of a new row */
+  html body .mt-premium .mtf-flow.mtf-admin [data-view-header] { flex-wrap: nowrap; align-items: center; min-width: 0; }
+  html body .mt-premium .mtf-flow.mtf-admin [data-view-header] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  html body .mt-premium .mtf-flow.mtf-admin [data-view-header] > h2 { flex-shrink: 0; }
+  html body .mt-premium .mtf-flow.mtf-admin [data-view-header] > [data-view-clear] { flex-shrink: 0; }
+  /* "Today:" — the counts and chips wrap tighter (every chip still >= 44 px to tap) */
+  html body .mt-premium .mtf-flow.mtf-admin .mt-today { row-gap: 6px !important; column-gap: 6px !important; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-today > span:first-child { flex: 0 0 auto !important; width: auto !important; max-width: none !important; }
+
+  /* compact Active Build card: 12 px padding and 8 px between its rows (was 16 / 16); every button stays */
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card > .px-5 { padding: 12px 12px 12px 14px !important; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card .mt-card-head { row-gap: 8px !important; column-gap: 10px !important; position: relative; }
+  /* card head (Details closed, no data-pc-open): the name keeps one line beside a slimmer "Details" (top right) and the
+     stepper's "N pending" chip moves up under Details, at the right of the timer row — the card loses its chip row.
+       row 1: [key] Name ............ [Details ▾]
+       row 2: [key] S/N · stage
+       row 3:       timer ........... [N pending]
+     The chip starts 55 px down and the head is >= 84 px, so its 44 px tap area (centre ± 22) meets neither Details
+     (bottom 44-46 px) nor the buttons below (from 92 px). Details open → the stepper takes its full row again, as before. */
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head { min-height: 84px; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id { width: 100%; flex: 1 1 100%; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id > .min-w-0 { flex: 1 1 auto; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id > .min-w-0 > :not(.mt-card-name) { padding-right: 92px; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id { column-gap: 8px !important; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id .mt-card-name { padding-right: 96px; font-size: 15px !important; letter-spacing: -0.005em; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > [data-card-details] { position: absolute; top: 0; right: 0; margin: 0 !important; padding-left: 8px !important; padding-right: 6px !important; gap: 2px !important; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-stages { position: absolute; top: 55px; right: 0; width: auto !important; min-width: 0 !important; flex: none !important; margin: 0 !important; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-stages [data-step-glide] { width: auto; }
+  html body .mt-premium .mtf-flow.mtf-admin .wu-rows-host > .mt-dept-head + * { margin-top: 8px !important; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card .mt-card-name { line-height: 1.25; }
+  /* the Jobs box hugs its buttons; the four record buttons are 44 px (the tap size), not 47 */
+  html body .mt-premium .mtf-flow.mtf-admin .mt-card-actions > .mt-jobs-row { padding: 2px 4px !important; row-gap: 2px !important; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-card-actions > :is([data-card-customer-report], .rcs-card-btn, [data-card-history], [data-card-delete]) { min-height: 44px !important; padding-top: 2px !important; padding-bottom: 2px !important; }
+  /* "Showing all machines …" line: one 44 px row */
+  html body .mt-premium .mtf-flow.mtf-admin .mtf-fbar { min-height: 44px; margin: 0 0 4px; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card .mt-card-actions { margin-top: 0 !important; }
+}

@@ -25,12 +25,14 @@ import { useSwap } from "../../shared/ui/useSwap.js";
 import { ProductionLinePanel, useMinuteNow } from "./ProductionLinePanel.jsx";
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
 import { OwnerBrief } from "./OwnerBrief.jsx";
+import { AdminFold, useAdminPhone } from "../../shared/ui/AdminFold.jsx";   // 2027-01-02 (owner 11:41): admin phone folds
 import { safeList } from "../../utils/safeList.js";
 import { FestiveLayer } from "../../shared/festive/FestiveLayer.jsx";
 import { festiveMode } from "../../shared/festive/festivals.js";
 import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import "./dashboard.css";
 import "./dashboard-v2.css";
+import "./dash-admin-phone.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
 // Animate an integer from 0 → target with an ease-out curve. Non-numeric values
@@ -139,6 +141,10 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   const go = (id) => { if (canOpen(id)) onNavigate?.(id); };
   const showPOs = canOpen("pipeline");
   const showLine = typeof canView === "function" && canView("machines");
+  // 2027-01-02 (owner 11:41, admin phone): an Admin / Super Admin on a phone gets the long lists folded behind one
+  // tappable bar with a count each (AdminFold). ownerBriefUid is set for exactly those two roles. Laptop / others: off.
+  const adminPhone = useAdminPhone(!!ownerBriefUid);
+  const fold = (id, title, n, tone, kids, sub) => <AdminFold on={adminPhone} id={id} className="apc-inline" title={title} count={n} tone={n ? tone : "ok"} sub={sub}>{kids}</AdminFold>;
 
   // Dashboard v2 — ONE count selector for the whole page (dashCounts.js). The Production line is built once
   // here on the same minute clock the panel used, and handed to the panel, the tiles and the Owner Brief.
@@ -273,7 +279,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto dv2" id="dv2" data-dash-v2>
+    <div className="flex-1 overflow-y-auto dv2" id="dv2" data-dash-v2 data-apc-dash={adminPhone ? "" : undefined}>
       <Topbar title={greeting} subtitle={<>{settings.companyName || "Shantaz Technofoods"}<span className="dv2-sub-tail"> — real-time overview</span></>}
               decor={<FestiveLayer place="dash" mode={festiveMode(settings)} />}>
         {/* 2026-12-06 — "WhatsApp Alert" / "Send Report" placeholders (no click action) removed. */}
@@ -322,6 +328,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
             {canOpen("machines") && <button type="button" onClick={() => go("machines")} className="dv2-link">Open Machine Tracker →</button>}
           </div>
           <div className="dv2-card-b">
+            {fold("dash-overview", "Machines to act on", production.delayed.length + production.holdCount + production.awaiting + production.openJobs.length, production.delayed.length + production.holdCount ? "bad" : "wait", <>
             {/* Alerts row */}
             <div className="dv2-health">
               {health.map((a) => (
@@ -377,6 +384,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                 )}
               </div>
             )}
+            </>, `${production.delayed.length} late · ${production.holdCount} on hold · ${production.awaiting} to accept · ${production.openJobs.length} open jobs · ${mCounts.inProgress} in progress · ${mCounts.ready} ready`)}
           </div>
         </section>
 
@@ -386,6 +394,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
           {/* 1. Critical Stock Requiring Immediate Purchase */}
           <section className="section-card status-strip status-strip-red dv2-card" data-dash-card="stock" aria-label="Critical Stock" {...rv(3)}>
             <CardHead title="Critical Stock" q="Order immediately" count={criticalN} tone="hold" link={canOpen("inventory") ? "View All →" : null} onLink={() => go("inventory")} />
+            {fold("dash-stock", "Critical items", criticalItems.length, "bad", <>
             <div className="dv2-kn">{tile("Total SKUs")}{tile("Critical Stock")}{tile("Pending Materials")}</div>
             <div className="dv2-card-b">
             {criticalItems.length === 0 ? (
@@ -417,12 +426,14 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               </div>
             )}
             </div>
+            </>, `${totalSKUs} SKUs · ${criticalN} critical · ${c.pendingMaterials} pending materials`)}
           </section>
 
           {/* 2. Pending PO Approvals — only for roles that can open Order Pipeline */}
           {showPOs && (
           <section className="section-card status-strip status-strip-yellow dv2-card" data-dash-card="approvals" aria-label="Pending PO Approvals" {...rv(4)}>
             <CardHead title="Pending PO Approvals" q="Needs review" count={pendingPOs.length} tone="late" link={canOpen("pipeline") ? "Open Pipeline →" : null} onLink={() => go("pipeline")} />
+            {fold("dash-approvals", "POs to approve", pendingPOs.length, "wait", <>
             <div className="dv2-kn">{tile("Pending Approvals")}{tile("Pending POs")}{tile("Open PO Value")}{tile("In Follow Up")}</div>
             <div className="dv2-card-b">
             {pendingPOs.length === 0 ? (
@@ -452,6 +463,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               </div>
             )}
             </div>
+            </>, `${poCounts.awaitingApproval} to approve · ${poCounts.approvedNotReceived} not received · ${fmtVal(openPOValue)} open · ${c.followUps} follow-up`)}
           </section>
           )}
 
@@ -465,6 +477,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               )}
               {canOpen("pending") && <button type="button" onClick={() => go("pending")} className="dv2-link">View Pending →</button>}
             </div>
+            {fold("dash-blocking", "Blocking items", blockingAll.length, "wait", <>
             <div className="dv2-card-b">
             {blockingMaterials.length === 0 ? (
               <EmptyState icon="✅" title="All materials available" sub="No production blockers right now." action={canOpen("pending") ? () => go("pending") : null} actionLabel="View Pending Stock" />
@@ -497,6 +510,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               </div>
             )}
             </div>
+            </>)}
           </section>
 
           {/* 4. Machines Ready for Next Stage */}
@@ -509,6 +523,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               )}
               {canOpen("machines") && <button type="button" onClick={() => go("machines")} className="dv2-link">View Tracker →</button>}
             </div>
+            {fold("dash-active", "Machines in production", activeMachinesAll.length, "ink", <>
             <div className="dv2-card-b">
             {activeMachines.length === 0 ? (
               <EmptyState icon="🔧" title="No active builds" sub="Start a machine from the rack to begin a build." action={canOpen("machines") ? () => go("machines") : null} actionLabel="Open Machine Tracker" />
@@ -543,6 +558,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               </div>
             )}
             </div>
+            </>)}
           </section>
 
         </div>
@@ -550,6 +566,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
         {/* ── Recent Stock Movements (live ledger feed) ── */}
         <section className="section-card status-strip status-strip-purple dv2-card" data-dash-card="movements" aria-label="Recent Movements" {...rv(7)}>
           <CardHead title="Recent Movements" q="Live stock ledger" link={canOpen("history") ? "Full Ledger →" : null} onLink={() => go("history")} />
+          {fold("dash-movements", "Latest stock moves", recentMoves.length, "ink", <>
           {recentMoves.length === 0 ? (
             <div className="dv2-card-b">
               <EmptyState icon="📒" title="No movements recorded yet" sub="Stock changes appear here in real time." action={canOpen("history") ? () => go("history") : null} actionLabel="View History" />
@@ -579,6 +596,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               })}
             </div>
           )}
+          </>)}
         </section>
       </div>
     </div>
