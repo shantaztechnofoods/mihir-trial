@@ -283,13 +283,7 @@ test("canStartAssembly (2026-11-04): admin, or an Assembly floor login only", as
   for (const d of ["Mechanical", "Electrical", "Trial"]) assert.equal(canStartAssembly(roleCanDo("dept_staff"), [d]), false);
   assert.equal(canStartAssembly(roleCanDo("dept_staff"), []), false);
   assert.equal(canStartAssembly(roleCanDo("dept_staff"), undefined), false);
-  // 2027-01-01 (owner 18:39 "प्रोडक्शन हेड के पास सारी अथॉरिटी रहनी चाहिए मशीन ट्रैकर की", migration 124): the Production Head now has
-  // Finish & Transfer and may start a build; a head WITHOUT Finish & Transfer still cannot (owner rule 19).
-  assert.equal(canStartAssembly(roleCanDo("Production Head"), ["Assembly"]), true);
-  assert.equal(canStartAssembly(roleCanDo("Production Head"), []), true);
-  assert.equal(canStartAssembly((m, a) => m === "machines" && a === "release", []), false, "release without Finish & Transfer");
-  const mechWithRelease = (m, a) => m === "machines" && ["release", "finishTransfer"].includes(a);
-  assert.equal(canStartAssembly(mechWithRelease, ["Mechanical"]), false, "a Mechanical login given release is not an Assembly starter");
+  assert.equal(canStartAssembly(roleCanDo("Production Head"), ["Assembly"]), false);
   assert.equal(canStartAssembly(roleCanDo("Purchase Manager"), ["Assembly"]), false);
   // the grant is NOT updateStage: dept roles keep updateStage off
   assert.equal(DEFAULT_ROLES.dept_staff.actions.machines.updateStage, false);

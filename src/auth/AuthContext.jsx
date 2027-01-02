@@ -15,6 +15,8 @@ import {
   reloadRolesAndUsers, sameData,
   SESSION_ENDED_MSG, ACCOUNT_LOAD_MSG,
 } from "./sessionDecisions.js";
+// perf/login-fast-0102 — fewer Sydney round-trips in series on Sign In and on app reopen (see the file header).
+import { loadAccountCritical, sessionTokenReady, sessionTokenDropped } from "./loginPipeline.js";
 
 // fix/idle-logout-1231 — refresh-before-verdict helpers, loaded on demand (entry chunk stays small).
 const loadRecovery = () => import("./sessionRecovery.js");
@@ -45,6 +47,9 @@ export function AuthProvider({ children }) {
   // Local-mode initial state comes from localStorage; Supabase-mode starts empty and loads async.
   const [session,    setSession]    = useState(() => SUPA ? null : getSession());
   const [users,      setUsersState] = useState(() => SUPA ? [] : getUsers());
+  // perf/login-fast-0102 — false until the full user list has been read once (Supabase mode: it now arrives in
+  // the background after Sign In); User Management shows "Loading logins…" instead of "No users found" meanwhile.
+  const [usersReady, setUsersReady] = useState(() => !SUPA);
   const [roles,      setRolesState] = useState(() => SUPA ? {} : getRoles());
   const [supaUser,   setSupaUser]   = useState(null);            // Supabase-mode current user (already mapped)
   const supaUserRef = useRef(null);                                 // latest supaUser for the account re-check
@@ -128,6 +133,7 @@ export function AuthProvider({ children }) {
       const mySeq = ++loadSeq;
       if (!sess?.user) {
         if (cancelled || mySeq !== loadSeq) return;
+        sessionTokenDropped();   // perf/login-fast-0102
         clearTimeout(retryTimer.current);
         retryAttempt.current = 0;
         loadedUserId.current = null;
@@ -145,14 +151,16 @@ export function AuthProvider({ children }) {
       //  - only an explicit server answer (row deleted / status disabled) signs out.
       // Never leave a user "authenticated with an empty roles map" (Access Denied
       // on every module) — the empty-roles case is "keep" or "error", never "accept".
-      let u = null, profileError = null, rolesMap = null, allUsers = null, failed = false;
+      // perf/login-fast-0102 — a new user's JWT is ready: the App chunk starts its table reads NOW, beside the
+      // profile + roles check below (shown only once this same user is accepted). The full user list is read
+      // in the background (never a permission input) and set when it arrives.
+      const firstLoad = loadedUserId.current !== sess.user.id;
+      if (firstLoad) sessionTokenReady(sess.user.id);
+      let u = null, profileError = null, rolesMap = null, failed = false;
+      const account = loadAccountCritical({ uid: sess.user.id, fetchProfile: () => fetchUserProfile(sess.user.id), fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers });
       try {
         let prof;
-        [prof, rolesMap, allUsers] = await withTimeout(Promise.all([
-          fetchUserProfile(sess.user.id),
-          fetchAllRoles(),
-          fetchAllUsers(),
-        ]), AUTH_TIMEOUT_MS);
+        [prof, rolesMap] = await withTimeout(account.critical, AUTH_TIMEOUT_MS);
         u = prof?.user || null;
         profileError = prof?.error || null;
       } catch {
@@ -170,11 +178,13 @@ export function AuthProvider({ children }) {
         return;
       }
       if (decision.action === "error") {
+        if (firstLoad) sessionTokenDropped();   // perf/login-fast-0102 — Retry reads everything again
         if (!quiet) setAuthLoadError(decision.message);
         setIsLoading(false);
         return;
       }
       if (decision.action === "signout") {
+        sessionTokenDropped();   // perf/login-fast-0102 — nothing read early for this login is ever used
         clearTimeout(retryTimer.current);
         retryAttempt.current = 0;
         loadedUserId.current = null;   // first: the SIGNED_OUT this causes is ours, so it is final
@@ -191,8 +201,13 @@ export function AuthProvider({ children }) {
       clearTimeout(retryTimer.current);
       retryAttempt.current = 0;
       if (rolesMap) setRolesState(rolesMap);
-      if (allUsers) setUsersState(allUsers);
       loadedUserId.current = u.id;
+      // perf/login-fast-0102 — the user list arrives in the background (was awaited above before).
+      account.users.then((allUsers) => {
+        if (cancelled || loadedUserId.current !== u.id) return;
+        if (allUsers) setUsersState((prev) => sameData(prev, allUsers) ? prev : allUsers);
+        setUsersReady(true);
+      });
       accountFreshAt.current = { check: Date.now(), roles: Date.now() };   // 2026-12-17 (scale)
       setSupaUser(u);
       setSession({ userId: sess.user.id, loginTime: Date.now() });
@@ -267,6 +282,7 @@ export function AuthProvider({ children }) {
         return;
       }
       if (decision.action !== "signout") return;
+      sessionTokenDropped();   // perf/login-fast-0102
       clearTimeout(retryTimer.current);
       retryAttempt.current = 0;
       loadSeq++; // drop any reload still in flight
@@ -466,19 +482,27 @@ export function AuthProvider({ children }) {
       // perf/login-fast — was profile first, then roles + users).
       // Time-boxed (fix/phone-session): on a slow network show a clear message and
       // drop the half-made session on this device so the button can be pressed again.
-      let profile, rolesMap, allUsers;
+      // perf/login-fast-0102 — the JWT exists now: the App chunk starts its table reads beside this check (shown
+      // only once this user is accepted below), and the full user list no longer holds the login up (it is
+      // set when it arrives; it is never a permission input). Profile + roles are still awaited, as before.
+      sessionTokenReady(data.user.id);
+      let profile, rolesMap;
+      const account = loadAccountCritical({ uid: data.user.id, fetchProfile: () => fetchUserById(data.user.id), fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers });
       try {
-        [profile, rolesMap, allUsers] = await withTimeout(Promise.all([fetchUserById(data.user.id), fetchAllRoles(), fetchAllUsers()]), AUTH_TIMEOUT_MS);
+        [profile, rolesMap] = await withTimeout(account.critical, AUTH_TIMEOUT_MS);
       } catch {
+        sessionTokenDropped();
         try { await c.auth.signOut({ scope: "local" }); } catch {}
         clearStoredSupabaseSession(safeLocalStorage());
         return loginFailure("slow");
       }
       if (!profile) {
+        sessionTokenDropped();
         await c.auth.signOut();
         return { ...loginFailure("server"), hint: "This login has no profile. Ask your admin.", error: "Could not open your account. This login has no profile. Ask your admin." };
       }
       if (profile.status === "disabled") {
+        sessionTokenDropped();
         await c.auth.signOut();
         return loginFailure("disabled");
       }
@@ -489,11 +513,17 @@ export function AuthProvider({ children }) {
       // failure they can act on instead of a broken "logged in but Access Denied
       // everywhere" state.
       if (!rolesMap && profile.role !== "super_admin") {
+        sessionTokenDropped();
         try { await c.auth.signOut(); } catch {}
         return loginFailure("server");
       }
       if (rolesMap) setRolesState(rolesMap);
-      if (allUsers) setUsersState(allUsers);
+      // perf/login-fast-0102 — the user list (no longer awaited above) is set when it arrives, for this login only.
+      account.users.then((allUsers) => {
+        if (loadedUserId.current !== profile.id) return;
+        if (allUsers) setUsersState(allUsers);
+        setUsersReady(true);
+      });
       // Update last_login (best-effort)
       touchLastLogin(profile.id);
       // fix/idle-logout-1231 — a fresh login ends any reconnect still running on this tab.
@@ -585,12 +615,14 @@ export function AuthProvider({ children }) {
         try { await withTimeout(c.auth.signOut({ scope: "local" }), LOGOUT_TIMEOUT_MS); } catch {}
       }
       clearStoredSupabaseSession(safeLocalStorage());
+      sessionTokenDropped();   // perf/login-fast-0102
       try { localStorage.setItem("erp_logged_out_at", Date.now()); } catch {}   // other tabs: never bring this login back (LOGGED_OUT_KEY)
       loadedUserId.current = null;
       lastRefreshToken.current = null;
       endReconnect(false);
       clearTimeout(retryTimer.current);
       retryAttempt.current = 0;
+      setUsersReady(false);   // perf/login-fast-0102 — the next login reads its own list
       setSupaUser(null);
       setSession(null);
       setAuthLoadError(null);
@@ -703,6 +735,7 @@ export function AuthProvider({ children }) {
         currentUser, session, login, logout,
         canDo, canView,
         users, setUsers, roles, setRoles,
+        usersReady,          // perf/login-fast-0102 — the user list has arrived (Supabase: a moment after Sign In)
         createRoleSupa, updateRoleSupa, deleteRoleSupa,
         resetPassword,
         roleLabel, roleColor, roleIcon,

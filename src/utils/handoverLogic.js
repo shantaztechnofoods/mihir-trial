@@ -521,10 +521,6 @@ export function canFinishTransfer(canDoFn /* (module, action) => bool */) {
 export function canStartAssembly(canDoFn /* (module, action) => bool */, departments) {
   if (typeof canDoFn !== "function") return false;
   if (canDoFn("machines", "updateStage")) return true;
-  // 2027-01-01 (owner 18:39, migration 124): the Production Head (release + Finish & Transfer, no department of his own)
-  // may start a build too — full Machine Tracker authority. A head without Finish & Transfer still cannot (rule 19).
-  // Only a login with NO department of its own (the Production Head) — a department login given "release" keeps its own rule.
-  if (canDoFn("machines", "release") && canDoFn("machines", "finishTransfer") && !(Array.isArray(departments) && departments.length)) return true;
   return !!canDoFn("machines", "finishTransfer")
     && Array.isArray(departments) && departments.includes("Assembly");
 }

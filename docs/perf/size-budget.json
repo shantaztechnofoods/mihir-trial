@@ -461,6 +461,11 @@
    "raw": 7862,
    "gz": 4426
   },
+  "src/app/loginWarm.js": {
+   "kind": "page",
+   "raw": 2915,
+   "gz": 2026
+  },
   "src/auth/sessionRecovery.js": {
    "kind": "page",
    "raw": 4760,

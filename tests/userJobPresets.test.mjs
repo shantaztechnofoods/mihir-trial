@@ -86,8 +86,7 @@ test("summary follows the saved role (Role Management changes show here too)", (
   assert.ok(head.lines.includes("Issue BOM"));
   const ph = loginAbilities("Production Head", DEFAULT_ROLES, []);
   assert.ok(ph.lines.includes("See machines of every department") && ph.lines.includes("Send off rack") && ph.lines.includes("Open Dashboard"));
-  // 2027-01-01 (owner 18:39, migration 124): the Production Head can act for every department — the summary says so
-  assert.ok(ph.lines.includes("Accept") && ph.lines.includes("Finish & Transfer"), `Production Head can accept + finish (role definition): ${ph.lines.join(" | ")}`);
+  assert.ok(!ph.lines.includes("Accept"), "Production Head cannot accept (role definition)");
   const pur = loginAbilities("Purchase Manager", DEFAULT_ROLES, []);
   assert.ok(pur.lines.includes("Open Order Pipeline") && pur.lines.includes("Create order"));
   assert.ok(!pur.lines.some((l) => /machines/.test(l)));

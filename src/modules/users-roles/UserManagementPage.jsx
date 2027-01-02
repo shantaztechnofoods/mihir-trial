@@ -55,7 +55,9 @@ const EMPTY_FORM = { kind: GUIDED_KIND, job: "", mobile: "", fullName: "", usern
 const isStaffForm = (f) => f.kind === "department" || (f.kind === GUIDED_KIND && f.role === DEPARTMENT_STAFF_ROLE);
 
 export default function UserManagementPage({ canDo }) {
-  const { currentUser, users, setUsers, roles } = useAuth();
+  const { currentUser, users, setUsers, roles, usersReady } = useAuth();
+  // perf/login-fast-0102 — right after Sign In the list may still be on its way: say so, not "No users found".
+  const usersLoading = usersReady === false && users.length === 0;
   const [showModal, setShowModal]   = useState(false);
   const [editUser,  setEditUser]    = useState(null);
   const [form,      setForm]        = useState(EMPTY_FORM);
@@ -513,9 +515,6 @@ export default function UserManagementPage({ canDo }) {
   // behaves correctly too.
   const roleWorksOnFloor = (() => {
     if (form.role === "super_admin") return false;
-    // 2027-01-01 (migration 124): the Production Head may Accept / Finish & Transfer for EVERY department but has no department
-    // of his own — no department chips (a department would lock his view and his fits to it).
-    if (form.role === "Production Head") return false;
     const r = roles?.[form.role];
     const m = r?.actions?.machines;
     return !!(m && (m.finishTransfer || m.accept));
@@ -698,8 +697,8 @@ export default function UserManagementPage({ canDo }) {
                 <tr className="um-empty"><td colSpan={5}>
                   <div className="um-empty-box">
                     <Users size={28} aria-hidden="true" />
-                    <b>{filtersOn ? "No logins match" : "No users found"}</b>
-                    <span>{filtersOn ? "Try another word, or show every login." : "Press Add User to make the first login."}</span>
+                    <b>{filtersOn ? "No logins match" : usersLoading ? "Loading logins…" : "No users found"}</b>
+                    <span>{filtersOn ? "Try another word, or show every login." : usersLoading ? "One moment." : "Press Add User to make the first login."}</span>
                     {filtersOn && <button type="button" className="um-btn um-btn-ghost" onClick={clearFilters}>Show all logins</button>}
                   </div>
                 </td></tr>

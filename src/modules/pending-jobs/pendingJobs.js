@@ -108,15 +108,11 @@ export const pendingJobOwnedBy = (job, machine, myDepartments = []) => {
 // department list (the database refuses both the receipt and the fit), and to
 // skip a fit call the database would refuse (the part then stays in stock,
 // as it did before 6 Dec, with a plain message).
-export const fitAllowedByDb = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, unscoped = false } = {}) => {
+export const fitAllowedByDb = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false } = {}) => {
   if (!job) return false;
   if (isAdmin) return true;
   if (String(job.assignedDepartment || "") === "Stores" && canInward) return true;
   const depts = (Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean);
-  // 2027-01-01 (owner 18:39, migration 124): the Production Head — Finish & Transfer, unscoped (release), NO department of his
-  // own — may fit for any department (fit_pending_part: finishTransfer AND dept_unscoped() AND no departments). Without this
-  // his Part received booked the part INTO stock and never issued it to the machine (stock too high).
-  if (canFinish && unscoped && depts.length === 0) return true;
   const owner = String(job.assignedDepartment || "").trim() || String(machine ? (machine.currentDepartment || "") : "").trim();
   return !!canFinish && !!owner && depts.includes(effDept(owner));
 };

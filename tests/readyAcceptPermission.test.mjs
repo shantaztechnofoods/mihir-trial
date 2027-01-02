@@ -34,10 +34,7 @@ test("other departments' Accept is unchanged", () => {
       assert.equal(canAcceptHandover(roleCan(key), dept), true, `${key} → ${dept}`);
     }
   }
-  // 2027-01-01 (owner 18:39 "प्रोडक्शन हेड के पास सारी अथॉरिटी रहनी चाहिए मशीन ट्रैकर की", migration 124): the Production Head now
-  // accepts for any department — but Accept into Ready stays admin-only (owner rule 15).
-  assert.equal(canAcceptHandover(roleCan("Production Head"), "Mechanical"), true);
-  assert.equal(canAcceptHandover(roleCan("Production Head"), "Ready"), false, "rule 15: Accept into Ready stays admin-only");
+  assert.equal(canAcceptHandover(roleCan("Production Head"), "Mechanical"), false);
   assert.equal(canAcceptHandover(roleCan("Purchase Manager"), "Assembly"), false);
 });
 

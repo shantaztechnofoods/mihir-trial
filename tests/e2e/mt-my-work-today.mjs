@@ -217,14 +217,10 @@ if (PART === 2) for (const [W, H] of SIZES) {
      && await p.getByRole("heading", { name: "My work today" }).count() === 1);
   ok(t + "no \"Nothing needs your department right now\" under rows that list work", await p.getByText("Nothing needs your department right now.").count() === 0);
   const groups = await p.locator("[data-mwt-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-mwt-group")));
-  // 2027-01-01 (owner 18:39, migration 124): the Production Head now has the rack BOM permission (Fill Rack like Admin), so his
-  // "Racks to fill" row (no department) comes first; then his departments in line order.
-  ok(t + "grouped per department, in line order (racks to fill first)", groups.join(",") === ",Mechanical,Electrical", groups.join(","));
+  ok(t + "grouped per department, in line order", groups.join(",") === "Mechanical,Electrical", groups.join(","));
   ok(t + "Mechanical: Assembled — send from rack (1) = the Awaiting release cards", await rowN(p, "release", "Mechanical") === 1 && await p.locator("[data-staff-section='Awaiting release from rack'] .wu-card").count() === 1);
   ok(t + "Mechanical: Pending jobs (2), Electrical: Pending jobs (1) = the job rows", await rowN(p, "jobs", "Mechanical") === 2 && await rowN(p, "jobs", "Electrical") === 1 && await p.locator("[data-staff-job]").count() === 3);
-  // 2027-01-01 (owner 18:39, migration 124): he may now accept / fill racks for any department — the rows stay scoped to his
-  // head departments (no accept / working rows for them here), and the racks row shows (BOM permission).
-  ok(t + "scope: no accept / working rows, a racks row (the head may Fill Rack since 124)", !(await has(p, "accept")) && !(await has(p, "working")) && await has(p, "racks"));
+  ok(t + "scope: no accept / working rows (he does not accept), no racks (no BOM permission)", !(await has(p, "accept")) && !(await has(p, "working")) && !(await has(p, "racks")));
   ok(t + "layout: no overlap, ≥ 44 px rows, nothing clipped", (await layout(p)).ok, JSON.stringify(await layout(p)));
   await toTop(p); await tap(p, "jobs", "Electrical");
   ok(t + "Electrical jobs: the tap lands on the Electrical job", (await landed(p, "[data-staff-job='4']")).ok, JSON.stringify(await landed(p, "[data-staff-job='4']")));

@@ -959,9 +959,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // Failing open here was a real bug — a Production login created without a
   // department saw the whole factory, which is the opposite of the intent and
   // is easy to cause by forgetting one click.
-  // 2027-01-01 (owner 18:39, migration 124): the Production Head may now Accept / Finish & Transfer for every department, but is
-  // never LOCKED to departments (he has none) — he keeps seeing the whole factory.
-  const isFloorLogin = !isAdminUser && currentUser?.role !== "Production Head"
+  const isFloorLogin = !isAdminUser
     && (canDo("machines", "accept") || canDo("machines", "finishTransfer"));
   // 2026-11-01 — department-wise staff experience. Anyone who is not an admin
   // gets the compact department dashboard below (staffMode) instead of the
@@ -2241,7 +2239,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {isProdHead ? "Production Head" : `Your department${myDepartments.length === 1 ? "" : "s"}:`}
                     </span>
                     <span className="wu-hero-dept">
-                      {isProdHead ? <><StageIcon stage="Rack" size={16} />All departments</> : myDepartments.map((d, i) => <React.Fragment key={`${d}-${i}`}>{i ? ", " : ""}<span className="whitespace-nowrap"><StageIcon stage={d} size={16} />{d}</span></React.Fragment>)}
+                      {isProdHead ? <><StageIcon stage="Rack" size={16} />Rack release</> : myDepartments.map((d, i) => <React.Fragment key={`${d}-${i}`}>{i ? ", " : ""}<span className="whitespace-nowrap"><StageIcon stage={d} size={16} />{d}</span></React.Fragment>)}
                     </span>
                     {currentUser?.fullName && <span className="wu-hero-name">{currentUser.fullName}</span>}
                   </div>

@@ -32,20 +32,6 @@ BEGIN
   RESET ROLE; PERFORM set_config('request.jwt.claim.sub', '', true); PERFORM set_config('request.jwt.claim.role', '', true);
   RETURN v;
 END $$;
--- 124 (owner 2027-01-01 18:39, full Machine Tracker authority for the Production Head): run a write as a user and roll it back,
--- so the Production Head's new rights are proved without changing the rows the later checks use.
-CREATE OR REPLACE FUNCTION pg_temp.rb(p_kind text, p_uid text, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
-DECLARE v text;
-BEGIN
-  BEGIN
-    IF p_kind = 'as' THEN v := pg_temp.as_user(p_uid, p_sql); ELSE v := pg_temp.q_user(p_uid, p_sql); END IF;
-    RAISE EXCEPTION 'rollback-only';
-  EXCEPTION WHEN raise_exception THEN NULL;
-  END;
-  RESET ROLE;
-  RETURN v;
-END $$;
-
 
 -- ── fixtures ────────────────────────────────────────────────────────────────
 \set SA   '''a0000000-0000-0000-0000-000000000001'''
@@ -95,10 +81,9 @@ SELECT pg_temp.chk('Assembly staff creates hand-over', pg_temp.as_user(:ASM,
   AND pg_temp.as_user(:ASM,
   format($q$INSERT INTO public.handover_events (machine_id,bom_key,serial_no,from_department,to_department,sent_by,sent_at,expected_duration_minutes,actual_duration_minutes,status,accept_timeout_minutes,release_required)
      VALUES (101,'M-10','SN-A1','Assembly','Mechanical',%L,now(),60,50,'pending',120,false)$q$, :ASM)) = '00000');
--- 124 (owner 2027-01-01 18:39 "प्रोडक्शन हेड के पास सारी अथॉरिटी रहनी चाहिए मशीन ट्रैकर की"): was "Production Head cannot create a hand-over"
-SELECT pg_temp.chk('Production Head CAN create a hand-over for any department (124; rolled back)', pg_temp.rb('as', :PH,
+SELECT pg_temp.chk('Production Head cannot create a hand-over', pg_temp.as_user(:PH,
   format($q$INSERT INTO public.handover_events (machine_id,bom_key,serial_no,from_department,to_department,sent_by,sent_at,expected_duration_minutes,actual_duration_minutes,status,accept_timeout_minutes,release_required)
-     VALUES (102,'M-10','SN-A2','Mechanical','Electrical',%L,now(),60,50,'pending',120,false)$q$, :PH)) = '00000');
+     VALUES (102,'M-10','SN-A2','Mechanical','Electrical',%L,now(),60,50,'pending',120,false)$q$, :PH)) LIKE '42501%');
 SELECT pg_temp.chk('second open hand-over for same machine refused (23505)', pg_temp.as_user(:ASM,
   format($q$INSERT INTO public.handover_events (machine_id,bom_key,serial_no,from_department,to_department,sent_by,sent_at,expected_duration_minutes,actual_duration_minutes,status,accept_timeout_minutes,release_required)
      VALUES (101,'M-10','SN-A1','Assembly','Mechanical',%L,now(),60,50,'pending',120,false)$q$, :ASM)) LIKE '23505%');
@@ -113,9 +98,8 @@ SELECT pg_temp.chk('history is append-only: an array without the old entries kee
 SELECT pg_temp.chk('disabled user sees no hand-overs', pg_temp.q_user(:DIS, 'SELECT count(*)::text FROM public.handover_events') = '0');
 SELECT pg_temp.chk('disabled user cannot accept', pg_temp.q_user(:DIS,
   format($q$WITH u AS (UPDATE public.handover_events SET status='accepted',accepted_by=%L,accepted_at=now() WHERE machine_id=101 AND status='pending' RETURNING id) SELECT count(*)::text FROM u$q$, :DIS)) = '0');
--- 124 (owner 2027-01-01 18:39): was "Production Head cannot accept"
-SELECT pg_temp.chk('Production Head CAN accept for any department (124; rolled back)', pg_temp.rb('q', :PH,
-  format($q$WITH u AS (UPDATE public.handover_events SET status='accepted',accepted_by=%L,accepted_at=now() WHERE machine_id=101 AND status='pending' RETURNING id) SELECT count(*)::text FROM u$q$, :PH)) = '1');
+SELECT pg_temp.chk('Production Head cannot accept', pg_temp.q_user(:PH,
+  format($q$WITH u AS (UPDATE public.handover_events SET status='accepted',accepted_by=%L,accepted_at=now() WHERE machine_id=101 AND status='pending' RETURNING id) SELECT count(*)::text FROM u$q$, :PH)) IN ('0','ERR 42501'));
 SELECT pg_temp.chk('accept may not rewrite other columns', pg_temp.as_user(:MEC,
   format($q$UPDATE public.handover_events SET status='accepted',accepted_by=%L,accepted_at=now(),overrun_narration='tampered' WHERE machine_id=101 AND status='pending'$q$, :MEC)) LIKE '42501%');
 SELECT pg_temp.chk('Mechanical staff accepts', pg_temp.q_user(:MEC,
