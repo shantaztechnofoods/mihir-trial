@@ -42,3 +42,11 @@
   [data-report-master] .rm-tick { min-width: 44px; min-height: 44px; justify-content: center; }
   [data-report-master] .rm-tick input[type="checkbox"] { width: 22px; height: 22px; }
 }
+
+/* fix/scout-bugs-0102 (scout B item 4): at 390 the page subtitle ("Multiple companies + active selection · Build …")
+   was cut. Phones clamp every page subtitle to 2 lines (shared/ui/phone-fit.css); next to the Save button that is
+   too few here, so Settings allows 4 (still clamped + hidden, never painted outside the header). The keyboard-up
+   case (<= 620 px tall) keeps phone-fit's 1 line. */
+@media screen and (max-width: 767.98px) and (min-height: 621px) {
+  html body .settings-page .page-header h1 + p { -webkit-line-clamp: 4 !important; line-clamp: 4 !important; }
+}
