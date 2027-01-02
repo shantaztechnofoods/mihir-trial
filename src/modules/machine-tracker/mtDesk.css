@@ -1,0 +1,98 @@
+/* src/modules/machine-tracker/mtDesk.css — "Operate any department" desk (owner 2027-01-01 18:37–18:41). DISPLAY ONLY.
+   Same card language as "What to do now" (adminPreview.css): white L1 card, one accent per meaning (red hold, amber
+   waiting, violet rack, green the main move). Text ≥ 12 px; every button ≥ 44 px; press scale .97 in 120 ms
+   (transform only); prefers-reduced-motion = none. Laptop: rows with the buttons on the right; phone (≤ 640): stacked. */
+.dsk { margin-top: 12px; background: var(--mtf-surface, #fff); border: 1px solid var(--mtf-line, #e2e8f0); border-radius: 16px; padding: 16px; color: var(--mtf-ink, #0f172a); box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.dsk-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.dsk-h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 800; letter-spacing: -0.01em; }
+.dsk-help { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 20px; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 10px 12px; }
+.dsk-help svg { flex: none; margin-top: 2px; }
+.dsk-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; height: 48px; margin-top: 12px; }
+.dsk-tab, .dsk-chip { min-height: 48px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; color: #111827; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform 120ms cubic-bezier(.2, .8, .2, 1), background-color 120ms ease; }
+.dsk-tab span, .dsk-chip span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsk-tab b, .dsk-chip b { flex: none; min-width: 26px; height: 24px; padding: 0 8px; border-radius: 999px; background: #f3f4f6; color: #374151; font-size: 13px; line-height: 24px; text-align: center; }
+.dsk-tab[aria-pressed="true"], .dsk-chip[aria-pressed="true"] { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+.dsk-tab[aria-pressed="true"] b, .dsk-chip[aria-pressed="true"] b { background: #fff; color: #1e3a8a; }
+.dsk-tab:active, .dsk-chip:active, .dsk-btn:active:not(:disabled) { transform: scale(.97); }
+.dsk-tab:focus-visible, .dsk-chip:focus-visible, .dsk-btn:focus-visible, .dsk-name:focus-visible, .dsk-link:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.dsk-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.dsk-chip { flex: 1 1 130px; }
+.dsk-chip.has:not([aria-pressed="true"]) b { background: #dbeafe; color: #1e3a8a; }
+.dsk-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dsk-row, .dsk-job { display: flex; align-items: center; gap: 10px 14px; padding: 12px; border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; border-left-width: 4px; }
+.dsk-row.is-bad { border-left-color: #b91c1c; background: #fffafa; }
+.dsk-row.is-wait { border-left-color: #b45309; background: #fffbeb; }
+.dsk-row.is-rack { border-left-color: #6d28d9; background: #f5f3ff; }
+.dsk-row.is-go { border-left-color: #15803d; }
+.dsk-row.is-ok { border-left-color: #0f766e; }
+.dsk-job { border-left-color: #b45309; }
+.dsk-job.is-done { border-left-color: #15803d; background: #f8fafc; }
+.dsk-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.dsk-row-btns { flex: none; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.dsk-name { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; background: none; border: 0; color: #0f172a; font-size: 15px; text-align: left; cursor: pointer; }
+.dsk-name:disabled { cursor: default; }
+.dsk-name.is-small { min-height: 44px; font-size: 13px; font-weight: 700; color: #1e3a8a; }
+.dsk-sub { font-size: 13px; font-weight: 600; color: #475569; }
+.dsk-state { font-size: 14px; font-weight: 700; color: #1f2937; overflow-wrap: anywhere; }
+.dsk-since, .dsk-for { font-size: 13px; color: #475569; }
+.dsk-job-t { font-size: 14px; color: #0f172a; overflow-wrap: anywhere; }
+.dsk-who { font-size: 13px; font-weight: 700; color: #334155; overflow-wrap: anywhere; }
+.dsk-who.is-open { color: #b45309; }
+.dsk-who.is-done { color: #15803d; }
+.dsk-act { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 240px; }
+.dsk-btn { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: transform 120ms cubic-bezier(.2, .8, .2, 1); }
+.dsk-btn.is-go { background: #15803d; color: #fff; }
+.dsk-btn.is-wait { background: #b45309; color: #fff; }
+.dsk-btn.is-stop { background: #b91c1c; color: #fff; }
+.dsk-btn.is-rack { background: #6d28d9; color: #fff; }
+.dsk-btn.is-tool { background: #fff; color: #1e3a8a; border-color: #bfdbfe; }
+.dsk-btn:disabled { background: #e5e7eb; color: #4b5563; border-color: #e5e7eb; cursor: not-allowed; }
+.dsk-why { font-size: 12px; line-height: 16px; color: #475569; text-align: right; }
+.dsk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 14px 0 8px; }
+.dsk-seg { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; }
+.dsk-seg button { min-height: 44px; padding: 0 14px; background: #fff; border: 0; font-size: 14px; font-weight: 700; color: #1f2937; cursor: pointer; }
+.dsk-seg button + button { border-left: 1px solid #cbd5e1; }
+.dsk-seg button[aria-pressed="true"] { background: #1e3a8a; color: #fff; }
+.dsk-field { display: inline-flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 700; color: #475569; }
+.dsk-field select, .dsk-field input { min-height: 44px; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 12px; font-size: 14px; background: #fff; color: #0f172a; }
+.dsk-search { flex: 1 1 240px; position: relative; flex-direction: row; align-items: center; }
+.dsk-search svg { position: absolute; left: 12px; color: #64748b; pointer-events: none; }
+.dsk-search input { flex: 1; padding-left: 36px; min-width: 0; }
+.dsk-count { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #475569; }
+.dsk-empty { margin: 8px 0 0; padding: 12px; border-radius: 12px; background: #f0fdf4; color: #166534; font-size: 14px; font-weight: 600; }
+.dsk-link { margin-top: 8px; min-height: 44px; padding: 0 4px; background: none; border: 0; color: #1e3a8a; font-size: 14px; font-weight: 800; text-decoration: underline; cursor: pointer; }
+@media (max-width: 640px) {
+  .dsk { padding: 12px; }
+  .dsk-tab { padding: 0 8px; gap: 6px; font-size: 13px; }
+  .dsk-tab svg { display: none; }   /* 390 audit: the icon cut "Operate" / "Dispatched" to "Ope…" / "Disp…" */
+  .dsk-tab b { min-width: 22px; padding: 0 6px; }
+  .dsk-chip { flex: 1 1 calc(50% - 8px); }
+  .dsk-row, .dsk-job { flex-direction: column; align-items: stretch; }
+  .dsk-row-btns { justify-content: stretch; }
+  .dsk-row-btns .dsk-act { flex: 1 1 auto; max-width: none; align-items: stretch; }
+  .dsk-btn { width: 100%; }
+  .dsk-why { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .dsk-tab, .dsk-chip, .dsk-btn { transition: none; } .dsk-tab:active, .dsk-chip:active, .dsk-btn:active:not(:disabled) { transform: none; } }
+[data-theme="dark"] .dsk, .dark .dsk { background: #0f172a; border-color: #1e293b; color: #e2e8f0; }
+[data-theme="dark"] .dsk-row, [data-theme="dark"] .dsk-job, [data-theme="dark"] .dsk-tab, [data-theme="dark"] .dsk-chip,
+.dark .dsk-row, .dark .dsk-job, .dark .dsk-tab, .dark .dsk-chip { background: #111827; border-color: #334155; color: #e2e8f0; }
+[data-theme="dark"] .dsk-name, [data-theme="dark"] .dsk-state, [data-theme="dark"] .dsk-job-t, .dark .dsk-name, .dark .dsk-state, .dark .dsk-job-t { color: #f1f5f9; }
+[data-theme="dark"] .dsk-since, [data-theme="dark"] .dsk-sub, [data-theme="dark"] .dsk-who, [data-theme="dark"] .dsk-for,
+.dark .dsk-since, .dark .dsk-sub, .dark .dsk-who, .dark .dsk-for { color: #cbd5e1; }
+/* 2027-01-01 18:54 (owner): the top "Dispatched (N)" pop-up */
+.dsk-backdrop { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px 16px; background: rgba(17, 24, 39, .45); }
+.dsk-dialog { margin: 0; width: 100%; max-width: 760px; max-height: calc(100dvh - 64px); overflow-y: auto; box-shadow: 0 24px 70px rgba(17, 24, 39, .25); }
+.dsk-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dsk-dialog-head .dsk-h2 { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 640px) { .dsk-backdrop { padding: 8px; } .dsk-dialog { max-height: calc(100dvh - 16px); } }
+.dsk .dsk-field input, .dsk .dsk-field select { height: 44px; box-sizing: border-box; }
+.dsk .dsk-field.dsk-search input[type="search"] { height: 44px; min-height: 44px; }
+
+@media (max-width: 767px) {
+  /* * 390: the bar's count sits as a corner badge so "Dispatched" / "Operate" are never cut */
+  .dsk-bar { margin-top: 12px; }
+  .dsk-bar .dsk-tab { position: relative; justify-content: center; overflow: visible; }
+  .dsk-bar .dsk-tab span { flex: 0 1 auto; text-align: center; }
+  .dsk-bar .dsk-tab b { position: absolute; top: -8px; right: -4px; height: 20px; min-width: 20px; padding: 0 6px; line-height: 20px; font-size: 12px; box-shadow: 0 0 0 2px #fff; }
+}

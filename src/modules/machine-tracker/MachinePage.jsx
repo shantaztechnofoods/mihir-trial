@@ -2082,7 +2082,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(ownerOf(m) || m.currentDepartment || m.stage); }   /* 2026-12-31 (rule 53): the card sits under its owner department */
             setTimeout(go, 160);
           },
-        }} />
+        }} ph={isProdHead} all={machineLog} />
         )} />}
         {/* ── BOM Outward (2026-10-30) ──
             The Outward page's own BOM section, embedded: issuing here and
@@ -2231,7 +2231,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           return (
             <div className="wu-staff" data-now-step={!isProdHead && hasDepartments ? nowStep : undefined} data-staff-dashboard>{/* 2026-12-25 10:37 (owner, "same as the video"): the first card of the step to do now is the phone's "Next job" hero (src/mt-flow.css) */}
               {/* World UI header: who I am, the route with counts, My Dashboard. */}
-              <div className="wu-staff-hero" data-staff-hero>
+              <div className="wu-staff-hero" data-staff-hero data-staff-hero-ph={isProdHead ? "" : undefined}>
                 <div className="wu-hero-row">
                   {currentUser?.fullName && <span className="mtf-ava" aria-hidden="true">{String(currentUser.fullName).trim().charAt(0).toUpperCase()}</span>}
                   <div className="min-w-0 flex-1">
@@ -2949,7 +2949,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         )}
 
         {/* ── Issue detail popup ── */}
-        {issuePopup && <IssueDetailSheet issuePopup={issuePopup} setExpanded={setExpanded} setFilter={setFilter} setIssuePopup={setIssuePopup} />}
+        {issuePopup && <IssueDetailSheet issuePopup={issuePopup} setExpanded={setExpanded} setFilter={setFilter} setIssuePopup={setIssuePopup} users={allUsers} />}
 
         {/* 2026-12-25 15:04 (owner "decision aap lo" on "every count shows in ONE place"): the six summary boxes are the
             tappable summary line of the Factory line band (mtNavCards below → FactoryLine nav); same lists, same taps. */}
@@ -3551,7 +3551,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             ORIGINAL order (Issue a BOM on top, Production Rack View below it, then the rest); the Factory line + Needs action
             are ONE compact block directly above the machine list. Department heads see it too (their own scoped lists). */}
         {deckOn && <div className="mtf-deck" data-mtf-deck>
-        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease} deptOf={ownerOf}
+        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown, all: machineLog }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease} deptOf={ownerOf}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} noData={!dataReady} />
         )} />}
         {deckOn && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched, deptOf: ownerOf }} noData={!dataReady} acts={{

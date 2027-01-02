@@ -9,6 +9,7 @@
 import React from "react";
 import { PhoneCall } from "lucide-react";
 import { fmtDate } from "../../shared/format.js";
+import { jobRaisedLine } from "./jobWho.js";   // 2027-01-01 18:39 (owner): who called it — person, department, time (own small shared chunk)
 // Styles inline (sheet tokens, light + dark): the Machine Tracker CSS chunk is at its size budget.
 // No text under 12px; buttons 44px tall. The global :focus-visible ring (index.css) applies.
 const BAD = "var(--p-badTx, #B42318)";
@@ -33,7 +34,7 @@ const when = (iso) => {
   return `${fmtDate(d)} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 };
 
-export function CalledInSheet({ called = [], onOpenAll = null, onOpenCalled = null }) {
+export function CalledInSheet({ called = [], users = [], onOpenAll = null, onOpenCalled = null }) {
   const list = Array.isArray(called) ? called : [];
   if (!list.length) return null;
   return (
@@ -44,6 +45,7 @@ export function CalledInSheet({ called = [], onOpenAll = null, onOpenCalled = nu
           <li key={p.id} style={ST.li} data-sheet-called-item={p.id}>
             <div className="mjs-called-line" style={ST.line}><b style={{ color: BAD }}>Called: {p.assignedDepartment || "Unassigned"}</b> — <span>{p.description || "Issue"}</span></div>
             <div className="mjs-called-meta" style={ST.meta}>{[p.raisedInDepartment ? `from ${p.raisedInDepartment}` : "", when(p.raisedAt), "open"].filter(Boolean).join(" · ")}</div>
+            {jobRaisedLine(p, users) && <div className="mjs-called-who" data-sheet-called-who={p.id} style={{ ...ST.meta, fontWeight: 700 }}>{jobRaisedLine(p, users)}</div>}
           </li>
         ))}
       </ul>

@@ -233,3 +233,14 @@
   .adp.adp-wait { height: 244px; }
   .mtf-flow.mtf-staff > .adp { order: 39; }
 }
+
+/* 2027-01-01 19:39 Production Head audit (owner: "audit the Production Head UI on phone 390 and laptop 1366"). Entry CSS so it is
+   there on the first paint (no layout shift); only the Production Head's page matches (data-my-work-today="prodHead",
+   data-staff-hero-ph). Laptop: the avatar letter stood bare under the heading (its circle existed only on a phone). */
+[data-staff-hero-ph] .wu-hero-row { display: flex; align-items: flex-start; gap: 12px; }
+[data-staff-hero-ph] .mtf-ava { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 2px; }
+@media (max-width: 767px) {
+  /* phone: "My work today" + Today sat under all 12 rack crates — for the Production Head they come first (the one chip line
+     with its sideways scroll stays, owner 2026-12-21 sweep fix 4) */
+  .mtf-flow.mtf-staff > [data-my-work-today="prodHead"], .mtf-flow.mtf-staff > [data-my-work-today="prodHead"] + [data-today-line] { order: 5; }
+}

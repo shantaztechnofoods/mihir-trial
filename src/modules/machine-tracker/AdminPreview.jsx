@@ -15,6 +15,11 @@ import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { tapHaptic } from "../../utils/haptics.js";
 import { ADP_KEYS, ADP_WORD, ADP_TONE, ADP_EMPTY, adminPreviewLists, adminPreviewTotal, sinceLine } from "./adminPreview.js";
 import "./adminPreview.css";
+// 2027-01-01 18:37–18:41 (owner): "Operate any department" (Production Head) / "Find a machine, job or dispatch" (Admin) — its own
+// on-demand chunk (MtDesk.jsx), handed in by mtFlowLazy.jsx as `Desk` (this chunk keeps its size budget), drawn under the six
+// boxes with the SAME lists and the SAME openers (acts). Its bar is 12 + 48 px at every width; the same 60 px is held while
+// loading (and by the page's placeholder), so nothing shifts.
+const DESK_WAIT = <div style={{ height: 60 }} />;
 
 const ICON = { hold: CirclePause, accept: Inbox, rack: Layers, problem: TriangleAlert, parts: Package, late: Clock };
 const LIMIT = 6;
@@ -84,7 +89,7 @@ function Row({ r, acts, now }) {
   );
 }
 
-function Preview({ rowsInput = {}, acts = {}, noData = false, users = [], now = Date.now() }) {
+function Preview({ rowsInput = {}, acts = {}, noData = false, users = [], now = Date.now(), ph = false, all: machineLog = null, Desk = null }) {
   const lists = adminPreviewLists({ ...rowsInput, pendingItems: rowsInput.pendingItems, users });
   const total = adminPreviewTotal(lists);
   const [pick, setPick] = useState("");
@@ -142,6 +147,7 @@ function Preview({ rowsInput = {}, acts = {}, noData = false, users = [], now = 
           )}
         </div>
       )}
+      {Desk && (noData ? DESK_WAIT : <Desk wait={DESK_WAIT} rowsInput={{ ...rowsInput, all: machineLog }} acts={acts} users={users} ph={ph} now={now} />)}
     </section>
   );
 }

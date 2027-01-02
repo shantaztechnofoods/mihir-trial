@@ -33,6 +33,11 @@ const when = (iso) => {
 };
 const svgSrc = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 const nameOf = (users, id) => { if (!id) return ""; const u = (users || []).find((x) => x && sameId(x.id, id)); return u ? (u.fullName || u.username || "") : ""; };
+// 2027-01-01 18:39 (owner): "वो किसने बाय डिफॉल्ट कॉल वे असेंबली और वो कोड बराबर किसने करेक्ट किया वो भी आना चाहिए" — person, department, time.
+const Who = ({ p, users }) => {
+  const by = (verb, id, d, at) => `${verb} ${[nameOf(users, id), d, when(at)].filter(Boolean).join(" · ")}`;
+  return <div className="mjs-remark" data-sheet-who={p.id} style={{ fontWeight: 700 }}>{by(p.kind === "fault" ? "Called by" : "Raised by", p.raisedBy, p.raisedInDepartment, p.raisedAt)}{p.status === "resolved" ? ` — ${by("Completed by", p.resolvedBy, p.resolvedInDepartment, p.resolvedAt)}` : ""}</div>;
+};
 
 // The red ON HOLD banner: department, reason, who and since when.
 export function HoldBanner({ hold, compact = false, mid = null }) {
@@ -97,6 +102,7 @@ function PartRow({ row, users, canReceive, onReceive, photoFor = null }) {
         <span className="mjs-pill" data-tone={st.key} data-part-status={st.key}><span className="mjs-dot" />{st.label}</span>
       </div>
       {p.description && p.description !== (p.itemName || p.itemCode) && <div className="mjs-part-desc">{p.description}{p.reason ? ` — ${p.reason}` : ""}</div>}
+      <Who p={p} users={users} />
       {receipts.length > 0 && (
         <ul className="mjs-rcpts">
           {receipts.map((r) => {
@@ -124,7 +130,7 @@ function PartRow({ row, users, canReceive, onReceive, photoFor = null }) {
   );
 }
 
-function DeptCard({ g }) {
+function DeptCard({ g, users = [] }) {
   const openN = g.remarks.filter((r) => r.open).length + g.issues.filter((r) => r.open).length + g.owed.filter((r) => r.open).length;
   return (
     <section className="mjs-dept" data-sheet-dept={g.department}>
@@ -152,6 +158,7 @@ function DeptCard({ g }) {
             <li key={p.id} className={open ? "" : "is-done"} data-sheet-issue={p.id}>
               <b>{p.description}</b>
               <div className="mjs-remark">{p.raisedInDepartment ? `called by ${p.raisedInDepartment}` : "reported"}{p.raisedAt ? ` · ${when(p.raisedAt)}` : ""}{open ? " · open" : " · fixed"}</div>
+              <Who p={p} users={users} />
             </li>
           ))}</ul>
         </div>
@@ -163,6 +170,7 @@ function DeptCard({ g }) {
             <li key={p.id} className={open ? "" : "is-done"} data-sheet-owed={p.id}>
               <b>{p.description}</b>
               <div className="mjs-remark">{p.reason ? `${p.reason} · ` : ""}{open ? "still pending" : "done"}</div>
+              <Who p={p} users={users} />
             </li>
           ))}</ul>
         </div>
@@ -188,7 +196,7 @@ export function MachineJobsBody({ view, users = [], canReceive = null, onReceive
           <h3 className="mjs-col-t">By department <span className="mjs-col-n">{view.openOther} pending</span></h3>
           {view.departments.length === 0
             ? <div className="mjs-none">No remark, issue, owed work or hold on this machine.</div>
-            : view.departments.map((g) => <DeptCard key={g.department} g={g} />)}
+            : view.departments.map((g) => <DeptCard key={g.department} g={g} users={users} />)}
         </section>
       </div>
       {onOpenAll && (
@@ -234,7 +242,7 @@ export function MachineJobsSheet({ machine, view, users = [], canReceive = null,
           <button ref={closeRef} type="button" aria-label="Close" className="mjs-x" onClick={onClose}>✕</button>
         </div>
         <div className="mjs-scroll">
-          {called && <CalledInSheet called={called} onOpenAll={onOpenAll} onOpenCalled={onOpenCalled} />}
+          {called && <CalledInSheet called={called} users={users} onOpenAll={onOpenAll} onOpenCalled={onOpenCalled} />}
           <MachineJobsBody view={view} users={users} canReceive={canReceive} onReceive={onReceive} onOpenAll={onOpenAll} photoFor={photoFor} />
         </div>
       </FocusDialog>
