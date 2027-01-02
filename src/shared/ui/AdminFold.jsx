@@ -75,7 +75,7 @@ export function AdminFoldBar({ id, open, onToggle, onJump, title, count = null, 
 }
 
 // Wrapper form: <AdminFold on id title count sub>{section part}</AdminFold>. Off → the children exactly as before.
-export function AdminFold({ on, id, title, count = null, tone, sub = null, className = "", children }) {
+export function AdminFold({ on, id, title, count = null, tone, sub = null, className = "apc-inline", children }) {   // default: the quiet bar inside a card
   const f = useAdminFold(id, on);
   if (!f.on) return children;
   return (
@@ -85,3 +85,6 @@ export function AdminFold({ on, id, title, count = null, tone, sub = null, class
     </div>
   );
 }
+
+// Short form for a page with many folds (the Dashboard): one call per section; the tone turns "ok" at a count of 0.
+export const adminFold = (on, id, title, n, tone, kids, sub) => <AdminFold on={on} id={id} title={title} count={n} tone={n ? tone : "ok"} sub={sub}>{kids}</AdminFold>;

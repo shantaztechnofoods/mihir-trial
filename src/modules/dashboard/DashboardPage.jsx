@@ -25,7 +25,7 @@ import { useSwap } from "../../shared/ui/useSwap.js";
 import { ProductionLinePanel, useMinuteNow } from "./ProductionLinePanel.jsx";
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
 import { OwnerBrief } from "./OwnerBrief.jsx";
-import { AdminFold, useAdminPhone } from "../../shared/ui/AdminFold.jsx";   // 2027-01-02 (owner 11:41): admin phone folds
+import { adminFold, useAdminPhone } from "../../shared/ui/AdminFold.jsx";   // 2027-01-02 (owner 11:41): admin phone folds
 import { safeList } from "../../utils/safeList.js";
 import { FestiveLayer } from "../../shared/festive/FestiveLayer.jsx";
 import { festiveMode } from "../../shared/festive/festivals.js";
@@ -144,7 +144,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // 2027-01-02 (owner 11:41, admin phone): an Admin / Super Admin on a phone gets the long lists folded behind one
   // tappable bar with a count each (AdminFold). ownerBriefUid is set for exactly those two roles. Laptop / others: off.
   const adminPhone = useAdminPhone(!!ownerBriefUid);
-  const fold = (id, title, n, tone, kids, sub) => <AdminFold on={adminPhone} id={id} className="apc-inline" title={title} count={n} tone={n ? tone : "ok"} sub={sub}>{kids}</AdminFold>;
+  const fold = (...a) => adminFold(adminPhone, ...a);   // AdminFold.jsx adminFold: (on, id, title, count, tone, children, sub)
 
   // Dashboard v2 — ONE count selector for the whole page (dashCounts.js). The Production line is built once
   // here on the same minute clock the panel used, and handed to the panel, the tiles and the Owner Brief.
@@ -384,7 +384,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                 )}
               </div>
             )}
-            </>, `${production.delayed.length} late · ${production.holdCount} on hold · ${production.awaiting} to accept · ${production.openJobs.length} open jobs · ${mCounts.inProgress} in progress · ${mCounts.ready} ready`)}
+            </>, `${production.delayed.length} late · ${production.holdCount} on hold · ${production.awaiting} to accept · ${production.openJobs.length} open jobs`)}
           </div>
         </section>
 

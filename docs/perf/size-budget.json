@@ -13,13 +13,13 @@
  "chunks": {
   "chunk:AdminFold": {
    "kind": "shared",
-   "raw": 6769,
-   "gz": 3357
+   "raw": 7004,
+   "gz": 3432
   },
   "chunk:AdminFold.css": {
    "kind": "shared-css",
-   "raw": 2945,
-   "gz": 1859
+   "raw": 6791,
+   "gz": 2513
   },
   "chunk:App": {
    "kind": "shared",
@@ -430,11 +430,6 @@
    "kind": "shared-css",
    "raw": 2511,
    "gz": 1632
-  },
-  "css:mtAdminPhone.css": {
-   "kind": "shared-css",
-   "raw": 4511,
-   "gz": 1806
   },
   "css:mtPolish1225.css": {
    "kind": "shared-css",

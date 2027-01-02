@@ -20,7 +20,9 @@ import { launch, login, makeOk, settle } from "./lib/helpers.mjs";
 
 const { ok, done } = makeOk();
 const src = fs.readFileSync(new URL("./mt-card-guards.mjs", import.meta.url), "utf8");
-const seed = eval("(" + src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/)[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
+const seed0 = eval("(" + src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/)[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
+// 2027-01-02 (owner 11:41): this suite checks the page order INSIDE the admin phone folds — they start open (a remembered Show)
+const seed = new Function(`(${seed0.toString()})(); for (const k of ["mt-rack", "mt-deck"]) localStorage.setItem("erp_admin_fold:" + k, "1");`);
 const gotoMT = async (p) => { await p.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => /^Machine Tracker/.test((x.textContent || "").trim())); if (b) b.click(); }); await settle(p, 1500); };
 const SIZES = [[390, 844], [1366, 768], [1920, 963]];
 
