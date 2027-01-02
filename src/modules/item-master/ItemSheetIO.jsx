@@ -11,7 +11,7 @@ import {
   IMPORTABLE_FIELDS, FIELD_BY_KEY, MATCH_KEYS, EXPORT_META_SHEET, UNDO_WINDOW_MS,
   readExportMeta, suggestMapping, detectHeaderRowIndex,
   sheetFromAoa, buildImportPlan, errorRowsAoa, itemKeyOf,
-  mappingSummary, importSummaryLine, pinProblemRows,
+  mappingSummary, importSummaryLine, pinProblemRows, NEAR_ADD, NEAR_NEW, bulkNearChoice,
 } from "./itemSheetIO.js";
 import { sameId } from "../../utils/sameId.js";
 import "./item-sheet-io.css";
@@ -53,6 +53,10 @@ export async function downloadAoa(aoa, fileName, sheetName = "Items", meta = nul
 
 // ─── IMPORT ──────────────────────────────────────────────────────────────────
 const ROW_H = 64;
+const NEAR_ROW_H = 156;   // near-duplicate row: + yellow mark (up to 2 lines on a phone) + the two-option choice (44 px taps)
+const NEAR_MARK = { flex: "none", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" };
+const NEAR_SEG = { display: "inline-flex", alignItems: "center", gap: 6, padding: "0 8px", cursor: "pointer", whiteSpace: "nowrap" };
+const rowH = (r) => (r.near && r.status !== "skipped" ? NEAR_ROW_H : ROW_H);
 const TABS = [["all", "All rows"], ["error", "Need fixing"], ["warning", "To check"], ["new", "New"], ["update", "Will change"], ["nochange", "No change"], ["skipped", "Skipped"]];
 const STATUS_TEXT = { new: "New", update: "Will change", error: "Needs fixing", nochange: "No change", skipped: "Skipped" };
 
@@ -69,6 +73,7 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
   const [edits, setEdits] = useState({});
   const [skips, setSkips] = useState(() => new Set());
   const [sameAs, setSameAs] = useState({});
+  const [nearChoice, setNearChoice] = useState({});   // owner 2027-01-02 11:46: { [rowNo]: "add" | "new" }, add = default
   const [tab, setTab] = useState("all");
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState("");
@@ -86,10 +91,10 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
   const plan = useMemo(() => {
     if (!sheet || step !== "preview") return null;
     const t0 = performance.now();
-    const p = buildImportPlan({ rows: sheet.rows, mapping, items, archived: archivedItems, matchKey, edits, skips, sameAs, meta });
+    const p = buildImportPlan({ rows: sheet.rows, mapping, items, archived: archivedItems, matchKey, edits, skips, sameAs, meta, nearChoice });
     p.ms = Math.round(performance.now() - t0);
     return p;
-  }, [sheet, mapping, items, archivedItems, matchKey, edits, skips, sameAs, meta, step]);
+  }, [sheet, mapping, items, archivedItems, matchKey, edits, skips, sameAs, meta, step, nearChoice]);
 
   const readFile = async (file) => {
     setError(""); setFileName(file.name); setBusy(true);
@@ -105,7 +110,7 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
       const hi = Math.max(0, detectHeaderRowIndex(rows));
       setAoa(rows); setHeaderIdx(hi);
       setMapping(suggestMapping(sheetFromAoa(rows, hi).headers));
-      setEdits({}); setSkips(new Set()); setSameAs({}); setConfirmed(false); setMapOpen(false);
+      setEdits({}); setSkips(new Set()); setSameAs({}); setNearChoice({}); setConfirmed(false); setMapOpen(false);
       setTiming({ parseMs: Math.round(performance.now() - t0), rows: rows.length });
       setStep("map");
     } catch (e) {
@@ -138,8 +143,12 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
   }, [plan, tab]);
   const [scrollTop, setScrollTop] = useState(0);
   const viewH = 420;
-  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - 5);
-  const last = Math.min(visible.length, Math.ceil((scrollTop + viewH) / ROW_H) + 5);
+  // row tops (near-duplicate rows are taller): one prefix-sum pass, then a binary search for the window
+  const tops = useMemo(() => { const t = new Array(visible.length + 1); t[0] = 0; for (let i = 0; i < visible.length; i++) t[i + 1] = t[i] + rowH(visible[i]); return t; }, [visible]);
+  const rowAt = (y) => { let lo = 0, hi = visible.length; while (lo < hi) { const m = (lo + hi) >> 1; if (tops[m + 1] <= y) lo = m + 1; else hi = m; } return lo; };
+  const first = Math.max(0, rowAt(scrollTop) - 5);
+  const last = Math.min(visible.length, rowAt(scrollTop + viewH) + 6);
+  const setRowChoice = (rowNo, choice) => setNearChoice((prev) => { const n = { ...prev }; if (choice === NEAR_NEW) n[rowNo] = NEAR_NEW; else delete n[rowNo]; return n; });
 
   const apply = async () => {
     if (!plan?.canApply || busy) return;
@@ -297,6 +306,15 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
           </div>
         )}
         {error && <div className="isio-error" role="alert" data-testid="item-import-error">{error}</div>}
+        {c.near > 0 && (
+          <div className="isio-warnbox isio-row isio-between" data-testid="item-import-near-bulk">
+            <span>{c.near} row{c.near === 1 ? " looks" : "s look"} like existing items: {c.nearAdd} will be added to the existing item{c.nearNew ? `, ${c.nearNew} will be created new` : ""}.</span>
+            <span className="isio-row">
+              <button type="button" className="isio-btn" data-testid="item-import-near-add-all" onClick={() => setNearChoice(bulkNearChoice(plan, NEAR_ADD))}>Add all to existing</button>
+              <button type="button" className="isio-btn" data-testid="item-import-near-new-all" onClick={() => setNearChoice(bulkNearChoice(plan, NEAR_NEW))}>Create all new</button>
+            </span>
+          </div>
+        )}
         {editRow && (
           <div className="isio-editor" data-testid="item-import-editor">
             <div className="isio-strong">Fix row {editRow.rowNo}</div>
@@ -313,9 +331,9 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
           <span className="isio-muted">Rows that need fixing are shown first.</span>
         </div>
         <div className="isio-vlist" style={{ height: viewH }} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} data-testid="item-import-rows">
-          <div style={{ height: visible.length * ROW_H, position: "relative" }}>
+          <div style={{ height: tops[visible.length], position: "relative" }}>
             {visible.slice(first, last).map((r, i) => (
-              <div key={r.rowNo} className={`isio-prow is-${r.status}${r.warnings.length ? " has-warn" : ""}`} style={{ top: (first + i) * ROW_H, height: ROW_H }} data-row={r.rowNo}>
+              <div key={r.rowNo} className={`isio-prow is-${r.status}${r.warnings.length ? " has-warn" : ""}${r.near && r.status !== "skipped" ? " is-near" : ""}`} style={{ top: tops[first + i], height: rowH(r) }} data-row={r.rowNo}>
                 <div className="isio-prow-main">
                   <span className="isio-rowno">Row {r.rowNo}</span>
                   <span className={`isio-badge is-${r.status}`}>{STATUS_TEXT[r.status]}</span>
@@ -325,11 +343,24 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
                     {r.status === "new" && Object.entries(r.changes).filter(([k]) => k !== "nickname").map(([k, v]) => `${FIELD_BY_KEY[k]?.label}: ${fmtVal(v)}`).join(" · ")}
                   </span>
                 </div>
+                {r.near && r.status !== "skipped" && (
+                  <>
+                    <div className="isio-msg isio-strong" style={NEAR_MARK} data-testid="item-import-near-mark">{r.warnings.find((w) => w.near)?.message}</div>
+                    <div className="isio-tabs" style={{ flexWrap: "nowrap" }} role="radiogroup" aria-label={`Row ${r.rowNo}: add to the existing item or create a new item`} data-testid="item-import-near-choice">
+                      {[[NEAR_ADD, "Add to existing item", ""], [NEAR_NEW, "Create new item", r.near.createBlocked]].map(([v, label, off]) => (
+                        <label key={v} className={`isio-tab${r.near.choice === v ? " is-on" : ""}`} style={NEAR_SEG} title={off || undefined}>
+                          <input type="radio" name={`near-${r.rowNo}`} value={v} checked={r.near.choice === v} disabled={!!off} onChange={() => setRowChoice(r.rowNo, v)} data-testid={`item-import-near-${v}`} style={{ margin: 0 }} />
+                          <span style={off ? { opacity: 0.55 } : undefined}>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                )}
                 <div className="isio-prow-sub">
-                  <span className="isio-ellipsis isio-msg">{[...r.errors.map((e) => e.message), ...r.warnings.map((w) => w.message)].join(" · ")}</span>
+                  <span className="isio-ellipsis isio-msg">{[...r.errors.map((e) => e.message), ...(r.near?.createBlocked && r.status !== "skipped" ? [r.near.createBlocked] : []), ...r.warnings.filter((w) => !w.near || r.status === "skipped").map((w) => w.message)].join(" · ")}</span>
                   <span className="isio-row isio-actions">
                     {r.status !== "skipped" && <button type="button" className="isio-link" onClick={() => setEditing(r.rowNo)}>{r.status === "error" ? "Fix" : "Edit"}</button>}
-                    {r.candidate && !sameAs[r.rowNo] && <button type="button" className="isio-link" onClick={() => setSameAs((p) => ({ ...p, [r.rowNo]: itemKeyOf(r.candidate) }))}>Mark as same</button>}
+                    {r.candidate && !r.near && !sameAs[r.rowNo] && <button type="button" className="isio-link" onClick={() => setSameAs((p) => ({ ...p, [r.rowNo]: itemKeyOf(r.candidate) }))}>Mark as same</button>}
                     {sameAs[r.rowNo] && <button type="button" className="isio-link" onClick={() => setSameAs((p) => { const n = { ...p }; delete n[r.rowNo]; return n; })}>Keep as new</button>}
                     <button type="button" className="isio-link" onClick={() => setSkips((p) => { const n = new Set(p); if (n.has(r.rowNo)) n.delete(r.rowNo); else n.add(r.rowNo); return n; })}>{r.status === "skipped" ? "Include" : "Skip"}</button>
                   </span>

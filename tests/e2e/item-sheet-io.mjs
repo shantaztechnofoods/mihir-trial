@@ -213,6 +213,47 @@ ok("start_5000.csv: preview 0 new", r9.summary.replace(/\s+/g, " ").startsWith("
 console.log(`[timing] 5000-row CSV round 2: read+map ${r9.parseMs} ms · preview ${r9.previewMs} ms; header-offset: read+map ${r8.parseMs} ms · preview ${r8.previewMs} ms`);
 await closeDialog(p);
 
+// ── (9) near-duplicate choice (owner 2027-01-02 11:46): yellow mark, Add to existing pre-selected, switch to Create
+// new per row, bulk Add all / Create all new, apply updates the existing item (nickname kept), undo ──
+{
+  const pool = (await allItems(p)).filter((i) => / /.test(i.nickname || "") && !/[^A-Za-z0-9 ]/.test(i.nickname));
+  const [ia, ib] = [pool[0], pool[1]];
+  const va = ia.nickname.toLowerCase().replace(/ /g, "-"), vb = ib.nickname.toLowerCase().replace(/ /g, "_");
+  const n0 = (await allItems(p)).length;
+  await importFile(p, toXlsx([["Nickname", "Stock"], [va, 321], [vb, 654], ["Brand New Part XYZ 9", 1]]), { name: "near.xlsx", expect: { label: "near-duplicates default to Add to existing", text: "1 new · 2 will change · 0 need fixing" } });
+  const marks = await p.locator('[data-testid="item-import-near-mark"]').allInnerTexts();
+  ok("yellow mark on both near-duplicate rows: Looks like existing item … — add to it?", marks.length === 2 && marks.every((m) => /^Looks like existing item .+ — add to it\?$/.test(m.trim())) && marks.some((m) => m.includes(ia.nickname)), marks.join(" | "));
+  ok("near-duplicate rows are marked yellow", await p.locator('[data-testid="item-import-rows"] .is-near.has-warn').count() === 2);
+  ok("Add to existing item is pre-selected on every near-duplicate row", (await p.locator('[data-testid="item-import-near-add"]').evaluateAll((els) => els.map((e) => e.checked))).join() === "true,true");
+  ok("bulk control shown for the near-duplicate rows", (await p.locator('[data-testid="item-import-near-bulk"]').innerText()).includes("2 rows look like existing items"));
+  await p.screenshot({ path: `${shots}/item-import-near-duplicate-1366.png` });
+  const sumNow = async () => (await p.locator('[data-testid="item-import-summary"]').innerText()).replace(/\s+/g, " ");
+  await p.locator('[data-row="3"] [data-testid="item-import-near-new"]').check(); await settle(p, 200);
+  ok("switching one row to Create new item: 2 new · 1 will change", (await sumNow()).startsWith("2 new · 1 will change"), await sumNow());
+  await p.locator('[data-testid="item-import-near-new-all"]').click(); await settle(p, 200);
+  ok("Create all new: 3 new · 0 will change", (await sumNow()).startsWith("3 new · 0 will change"), await sumNow());
+  await p.locator('[data-testid="item-import-near-add-all"]').click(); await settle(p, 200);
+  ok("Add all to existing: back to 1 new · 2 will change", (await sumNow()).startsWith("1 new · 2 will change"), await sumNow());
+  // phone: the two-option choice fits inside its row, 44 px taps
+  await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 400);
+  const fit = await p.evaluate(() => [...document.querySelectorAll('[data-testid="item-import-near-choice"]')].map((c) => { const r = c.getBoundingClientRect(), row = c.closest(".isio-prow").getBoundingClientRect(); const segs = [...c.querySelectorAll(".isio-seg")].map((s) => s.getBoundingClientRect()); const mark = c.parentElement.querySelector('[data-testid="item-import-near-mark"]'); return r.right <= row.right + 0.5 && r.bottom <= row.bottom + 0.5 && segs.every((s) => s.height >= 44 && s.right <= row.right + 0.5) && mark.scrollHeight <= mark.clientHeight + 1; }));
+  ok("390px: near-duplicate choice fits its row with 44 px taps, the yellow mark text is not cut", fit.length === 2 && fit.every(Boolean), JSON.stringify(fit));
+  ok("390px: no side scroll with the near-duplicate choice", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await p.screenshot({ path: `${shots}/item-import-near-duplicate-390.png` });
+  await p.setViewportSize({ width: 1366, height: 900 }); await settle(p, 400);
+  await p.locator('[data-row="3"] [data-testid="item-import-near-new"]').check(); await settle(p, 200);
+  const a9 = await apply(p);
+  ok("near import applied: Created 2, Updated 1", /Created: 2/.test(a9.result) && /Updated: 1/.test(a9.result), a9.result);
+  let after9 = await allItems(p);
+  const ia2 = after9.find((i) => i.code === ia.code);
+  ok("Add to existing: the existing item got the stock, its nickname spelling kept, no duplicate item", ia2?.stock === 321 && ia2?.nickname === ia.nickname && !after9.some((i) => i.nickname === va), JSON.stringify({ s: ia2?.stock, n: ia2?.nickname }));
+  ok("Create new item: a new item with the typed nickname", after9.some((i) => i.nickname === vb && i.stock === 654) && after9.length === n0 + 2, String(after9.length - n0));
+  await p.locator('[data-testid="item-import-undo"]').click(); await settle(p, 1200);
+  after9 = await allItems(p);
+  ok("undo (24 h) restores the existing item's stock", after9.find((i) => i.code === ia.code)?.stock === ia.stock);
+  await closeDialog(p);
+}
+
 // dark theme: preview rows (errors + warnings), tabs, pills and buttons keep readable contrast (>= 3:1)
 await p.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
 await importFile(p, new URL("errors_mix.xlsx", FX).pathname);

@@ -215,16 +215,36 @@ export function readExportMeta(aoa) {
 
 // ── import plan ─────────────────────────────────────────────────────────────
 // opts: { headers, rows:[{rowNo,cells}], mapping:{col:fieldKey}, items, archived, matchKey,
-//         edits:{[rowNo]:{[fieldKey]:text}}, skips:Set(rowNo), sameAs:{[rowNo]:itemKey}, meta }
+//         edits:{[rowNo]:{[fieldKey]:text}}, skips:Set(rowNo), sameAs:{[rowNo]:itemKey}, meta,
+//         nearChoice:{[rowNo]:"add"|"new"} }
 // itemKey = item.id || item.code. Returns { rows, counts, canApply }.
+//
+// Near-duplicate choice (owner 2027-01-02 11:46, "ha aapki vaja sahi he is se duplicate item nai banegi"):
+// a row whose nickname is not in the ERP but looks like an existing item — its nickname matches loosely (same
+// letters ignoring case, spaces, punctuation), or the item has no nickname yet and its name matches — gets
+// row.near = { item, choice, createBlocked } and a yellow "Looks like existing item … — add to it?" mark.
+// "add" (the DEFAULT) updates that item with the normal update rules (only mapped non-empty cells that differ;
+// the ERP's nickname spelling is kept when it already has one). "new" creates a new item with the typed nickname;
+// refused (createBlocked) when that exact normalised nickname is already taken, e.g. by an archived item.
+export const NEAR_ADD = "add";
+export const NEAR_NEW = "new";
+export function nearDuplicateLabel(it) {
+  if (!it) return "";
+  const nm = cellText(it.nickname) || cellText(it.name);
+  const code = cellText(it.code);
+  return code && code !== nm ? `${nm} (${code})` : nm;
+}
 export function itemKeyOf(it) { return String(it?.id || it?.code || ""); }
 
 export function buildImportPlan(opts) {
-  const { rows = [], mapping = {}, items = {}, archived = [], matchKey = "nickname", edits = {}, skips = new Set(), sameAs = {}, meta = null } = opts || {};
+  const { rows = [], mapping = {}, items = {}, archived = [], matchKey = "nickname", edits = {}, skips = new Set(), sameAs = {}, meta = null, nearChoice = {} } = opts || {};
   const flat = flattenItems(items);
   const byNick = new Map(), byName = new Map(), byLoose = new Map(), byKey = new Map(), codes = new Set();
+  const byLooseNick = new Map(), byLooseNameNoNick = new Map();   // near-duplicate choice (owner 2027-01-02 11:46)
   for (const it of flat) {
     byKey.set(itemKeyOf(it), it);
+    const ln = looseKey(it.nickname); if (ln && !byLooseNick.has(ln)) byLooseNick.set(ln, it);
+    if (!normNickname(it.nickname)) { const lm = looseKey(it.name); if (lm && !byLooseNameNoNick.has(lm)) byLooseNameNoNick.set(lm, it); }
     const n = normNickname(it.nickname); if (n) byNick.set(n, it);
     const nm = normNickname(it.name); if (nm && !byName.has(nm)) byName.set(nm, it);
     for (const k of [looseKey(it.nickname), looseKey(it.name)]) if (k && !byLoose.has(k)) byLoose.set(k, it);
@@ -273,8 +293,21 @@ export function buildImportPlan(opts) {
     if (near.length) p.warnings.push({ field: keyField, message: `Looks like ${near.slice(0, 3).map((o) => `row ${o.rowNo} ("${o.keyRaw}")`).join(", ")} — check it is a different item` });
   }
 
+  // near-duplicate choice: which ERP item the row looks like, and whether it is added to it (default) or created new
+  const nickTaken = (k) => byNick.get(k) || archivedNick.get(k) || null;
   for (const p of pre) {
-    if (skips.has(p.rowNo) || !p.key || byNick.has(p.key) || sameAs[p.rowNo]) continue;
+    if (skips.has(p.rowNo) || !p.key || keyField !== "nickname" || byNick.has(p.key) || sameAs[p.rowNo]) continue;
+    const lk = looseKey(p.keyRaw);
+    const it = (lk && byLooseNick.get(lk)) || (lk && byLooseNameNoNick.get(lk)) || (p.vals.name ? byLooseNameNoNick.get(looseKey(p.vals.name)) : null);
+    if (!it) continue;
+    const taken = nickTaken(p.key);
+    const createBlocked = taken ? `Create new is not possible: nickname "${p.keyRaw}" already belongs to ${byNick.get(p.key) ? "" : "an archived item "}${taken.name || taken.code} — nicknames must be unique` : "";
+    const choice = nearChoice[p.rowNo] === NEAR_NEW && !createBlocked ? NEAR_NEW : NEAR_ADD;
+    p.near = { item: it, choice, createBlocked };
+  }
+
+  for (const p of pre) {
+    if (skips.has(p.rowNo) || !p.key || byNick.has(p.key) || sameAs[p.rowNo] || p.near?.choice === NEAR_ADD) continue;
     const c = (cellText(p.vals.code) || cellText(p.keyRaw)).toUpperCase();
     (newCodeRows.get(c) || newCodeRows.set(c, []).get(c)).push(p.rowNo);
   }
@@ -286,7 +319,12 @@ export function buildImportPlan(opts) {
     if (!p.key) row.errors.push({ field: keyField, message: `${FIELD_BY_KEY[keyField].label} is empty` });
 
     let item = null;
-    const forced = sameAs[p.rowNo] ? byKey.get(String(sameAs[p.rowNo])) : null;
+    const nearAdd = !sameAs[p.rowNo] && p.near?.choice === NEAR_ADD;
+    if (p.near) {
+      row.near = { item: p.near.item, choice: p.near.choice, createBlocked: p.near.createBlocked };
+      row.warnings.push({ field: "nickname", near: true, message: `Looks like existing item ${nearDuplicateLabel(p.near.item)} — add to it?` });
+    }
+    const forced = sameAs[p.rowNo] ? byKey.get(String(sameAs[p.rowNo])) : nearAdd ? p.near.item : null;
     if (forced) item = forced;
     else if (p.key && keyField === "nickname") item = byNick.get(p.key) || null;
     if (item) {
@@ -298,9 +336,12 @@ export function buildImportPlan(opts) {
     if (item) {
       row.status = "update"; row.item = item;
       // nickname given to an item that had none / marked as same → the nickname is written too
-      if (forced && p.key && normNickname(item.nickname) !== p.key) {
+      // near-duplicate "add" onto an item that already has a nickname: keep the ERP spelling (no nickname change)
+      const keepNick = nearAdd && !!normNickname(item.nickname);
+      if (forced && !keepNick && p.key && normNickname(item.nickname) !== p.key) {
         const clash = byNick.get(p.key);
         if (clash && !sameId(itemKeyOf(clash), itemKeyOf(item))) row.errors.push({ field: "nickname", message: `Nickname "${p.keyRaw}" already belongs to ${clash.name}` });
+        else if (!clash && archivedNick.has(p.key)) row.errors.push({ field: "nickname", message: `Nickname "${p.keyRaw}" belongs to an archived item (${archivedNick.get(p.key).name || archivedNick.get(p.key).code}) — restore it from Archived or use another nickname` });
       }
       for (const [key, v] of Object.entries(p.vals)) {
         const f = FIELD_BY_KEY[key];
@@ -312,6 +353,7 @@ export function buildImportPlan(opts) {
           // same nickname, different spacing / case: keep the ERP spelling, no change
           continue;
         }
+        if (key === "nickname" && keepNick) continue;
         const old = itemFieldValue(item, key);
         if (key === "name" || key === "category") { if (!v) continue; }
         if (!sameValue(f, old, v)) { row.changes[key] = v; row.diffs.push({ field: key, label: f.label, old, new: v }); }
@@ -339,8 +381,9 @@ export function buildImportPlan(opts) {
       // near-duplicates against the ERP: same item name without nickname, or loosely equal nickname / name
       const byNm = byName.get(normNickname(p.vals.name || p.keyRaw));
       const loose = byLoose.get(looseKey(p.keyRaw)) || (p.vals.name ? byLoose.get(looseKey(p.vals.name)) : null);
-      const cand = byNm || loose;
-      if (cand) {
+      const cand = p.near?.item || byNm || loose;
+      if (cand && p.near) row.candidate = cand;   // the yellow near-duplicate mark above already explains it
+      else if (cand) {
         row.candidate = cand;
         row.warnings.push({ field: "nickname", message: `Looks like existing item "${cand.nickname || cand.name}"${cand.nickname ? "" : " (no nickname yet)"} — mark as same to update it instead of creating a new item` });
       }
@@ -348,8 +391,11 @@ export function buildImportPlan(opts) {
     if (row.errors.length) row.status = "error";
     out.push(row);
   }
-  const counts = { new: 0, update: 0, error: 0, nochange: 0, skipped: 0, warning: 0, stale: 0, total: out.length };
-  for (const r of out) { counts[r.status]++; if (r.warnings.length && r.status !== "skipped") counts.warning++; if (r.stale) counts.stale++; }
+  const counts = { new: 0, update: 0, error: 0, nochange: 0, skipped: 0, warning: 0, stale: 0, near: 0, nearAdd: 0, nearNew: 0, total: out.length };
+  for (const r of out) {
+    counts[r.status]++; if (r.warnings.length && r.status !== "skipped") counts.warning++; if (r.stale) counts.stale++;
+    if (r.near && r.status !== "skipped") { counts.near++; if (r.near.choice === NEAR_NEW) counts.nearNew++; else counts.nearAdd++; }
+  }
   return { rows: out, counts, canApply: counts.error === 0 && counts.new + counts.update > 0 };
 }
 
@@ -527,4 +573,13 @@ export function importSummaryLine(counts = {}) {
 export function pinProblemRows(rows) {
   const rank = (r) => (r.status === "skipped" ? 3 : r.status === "error" ? 0 : r.warnings?.length ? 1 : 2);
   return (rows || []).map((r, i) => [rank(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+}
+
+// Bulk control for the near-duplicate choice (owner 2027-01-02 11:46): "Add all to existing" clears every choice
+// (add is the default); "Create all new" picks new for every near-duplicate row where creating is allowed.
+export function bulkNearChoice(plan, choice) {
+  if (choice !== NEAR_NEW) return {};
+  const out = {};
+  for (const r of plan?.rows || []) if (r.near && !r.near.createBlocked && r.status !== "skipped") out[r.rowNo] = NEAR_NEW;
+  return out;
 }
