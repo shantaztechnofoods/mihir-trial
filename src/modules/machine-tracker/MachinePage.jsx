@@ -54,7 +54,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { readMtView, saveMtView } from "../../utils/mtViewMemory.js";   // 2026-12-26 (owner 2026-12-25 16:49): MT keeps its place for the session (display only)
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
-import { RaiseIssueModal } from "./raiseIssueLazy.jsx"; import { FillSlotModal, StartProdModal } from "./StartProductionModals.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap)
+import { RaiseIssueModal } from "./raiseIssueLazy.jsx"; import { FillSlotModal, StartProdModal } from "./startProductionLazy.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap); 2027-01-02: on demand (size budget)
 import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
