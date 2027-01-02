@@ -29,8 +29,8 @@ const CODE_ALIASES = [
 export const ITEM_IMPORT_DEFAULTS = Object.freeze({
   stock:            0,
   min:              0,
-  unit:             "Nos",
-  category:         "Mechanical",
+  unit:             "",                // audit 2027-01-02 (owner 16:36 / 16:46): never guessed — blank, not "Nos"
+  category:         "Uncategorised",   // never a guessed "Mechanical"
   location:         "",
   vendorLinks:      [],
   lastPurchaseRate: 0,

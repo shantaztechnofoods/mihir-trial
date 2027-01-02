@@ -22,11 +22,13 @@ test("non-admin gets only the old Full item list; admin gets every preset", () =
 test("Full item list = the old header Export columns, exactly", () => {
   const rows = fullItemListRows([{ code: "C1", name: "Bolt", category: "Mech", unit: "Nos", stock: 5, min: 2, lastPurchaseRate: 0, status: "safe", isCritical: true, vendor: "", location: "R1" }]);
   assert.deepEqual(Object.keys(rows[0]), ["Code", "Name", "Category", "Unit", "Stock", "Min", "Rate ₹", "Status", "Critical", "Vendor", "Location"]);
+  assert.equal(fullItemListRows([{ code: "NC-AB12CD34EF", name: "X" }])[0].Code, "");
   assert.equal(rows[0].Critical, "Yes"); assert.equal(rows[0]["Rate ₹"], 0); assert.equal(rows[0].Vendor, "");
   // the same mapping still lives in InventoryPage (non-admin one-tap Export) — both must stay identical
   const inv = read("src/modules/item-master/InventoryPage.jsx");
   const src = read("src/modules/item-master/itemExportPresets.js");
-  const map = '({ Code: i.code, Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })';
+  // owner 2027-01-02 16:36: a "No code yet" placeholder exports as an empty Code cell (displayItemCode), in both places
+  const map = '({ Code: displayItemCode(i.code), Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })';
   assert.ok(inv.includes(map), "InventoryPage old export mapping");
   assert.ok(src.includes(map), "fullItemListRows mapping");
 });

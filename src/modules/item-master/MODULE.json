@@ -58,6 +58,7 @@
       "utils/gst.js",
       "utils/idleStock.js",
       "utils/inFlight.js",
+      "utils/itemCode.js",
       "utils/lazyImport.js",
       "utils/parseDate.js",
       "utils/priceHistory.js",

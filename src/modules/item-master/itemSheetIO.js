@@ -5,22 +5,27 @@
 // stale-file guard, the RPC payload, and the local (no-Supabase) apply + undo with previous values.
 //
 // Rules (owner): Nickname is the identity key (first column, unique, case / space-insensitive).
-// A new nickname creates a new item (empty stock → 0, empty unit stays blank, the import never invents
-// a code: a new item's code is the file's Code, else the nickname itself). On an existing item an EMPTY
+// A new nickname creates a new item (empty stock → 0, empty unit stays blank). Since owner 2027-01-02 16:36
+// ("कोड अभी कंपलसरी नहीं है") NOTHING is guessed: no Code → an internal "No code yet" placeholder (never the
+// nickname; utils/itemCode.js), no Category → "Uncategorised" (never "Mechanical"), no Item Name → the nickname is
+// stored as the name (items.name is NOT NULL); a later import with those columns fills them by nickname — a
+// placeholder code is the one code an import may replace. On an existing item an EMPTY
 // cell never changes anything; only mapped, non-empty cells that differ change. Nothing else changes.
 
 import { isAdminUser } from "../../utils/stockEntryUndo.js";
+import { wholeQtyProblem } from "../../shared/qtyRules.js";
 import { sameId } from "../../utils/sameId.js";
+import { isPlaceholderCode, displayItemCode, newPlaceholderCode, NO_CODE_LABEL, UNCATEGORISED } from "../../utils/itemCode.js";
 
 export const ITEM_SHEET_FIELDS = Object.freeze([
   { key: "nickname", label: "Nickname", db: "nickname", type: "text", aliases: ["nickname", "nick name", "nick", "short name", "alias", "company name", "our name"] },
   { key: "name", label: "Item Name", db: "name", type: "text", aliases: ["item name", "name", "main name", "product name", "material name", "item", "description", "product"] },
-  { key: "code", label: "Code", db: "code", type: "text", createOnly: true, aliases: ["code", "item code", "hsn", "hsn code", "sku", "part no", "part number"] },
+  { key: "code", label: "Code", db: "code", type: "text", createOnly: true, aliases: ["code", "item code", "sku", "part no", "part number"], never: /hsn|\bsac\b/i },   // audit 2027-01-02: "hsn" removed (a tax code, not the item code)
   { key: "stock", label: "Stock", db: "stock", type: "qty", aliases: ["stock", "current stock", "qty", "quantity", "closing stock", "opening stock", "balance", "stock qty", "on hand"] },
   { key: "unit", label: "Unit", db: "unit", type: "text", aliases: ["unit", "uom", "units", "unit of measure"] },
-  { key: "category", label: "Category", db: "category", type: "text", aliases: ["category", "group", "item group", "type"] },
+  { key: "category", label: "Category", db: "category", type: "text", aliases: ["category", "group", "item group"] },   // audit 2027-01-02: "type" removed (too vague)
   { key: "min", label: "Minimum Stock", db: "min_stock", type: "num", aliases: ["minimum stock", "min stock", "min", "minimum", "min qty", "minimum qty", "safety stock"] },
-  { key: "reorderLevel", label: "Reorder Level", db: "reorder_level", type: "num", aliases: ["reorder level", "reorder", "re order level", "rol", "reorder qty"] },
+  { key: "reorderLevel", label: "Reorder Level", db: "reorder_level", type: "num", aliases: ["reorder level", "reorder", "re order level", "rol"], never: /qty|quantity/i },   // audit 2027-01-02: "reorder qty" removed (a quantity to order, not a level)
   { key: "max", label: "Maximum Stock", db: "max_stock", type: "num", aliases: ["maximum stock", "max stock", "max", "maximum"] },
   { key: "location", label: "Location", db: "location", type: "text", aliases: ["location", "rack", "bin", "place", "store location"] },
   { key: "isCritical", label: "Critical", db: "is_critical", type: "bool", aliases: ["critical", "is critical", "critical item"] },
@@ -82,6 +87,7 @@ function lev(a, b) {
 export function headerScore(header, field) {
   const h = canon(header);
   if (!h) return 0;
+  if (field.never && field.never.test(String(header))) return 0;   // audit 2027-01-02: e.g. "HSN Code" is never the item Code
   let best = 0;
   for (const a of [field.label, ...(field.aliases || [])]) {
     const c = canon(a);
@@ -159,10 +165,13 @@ export function parseFieldValue(field, raw) {
       return { value: t.replace(/\s+/g, " ") };
   }
 }
+// Compared the way the file is read (audit 2027-01-02): text with runs of spaces collapsed and numbers rounded to 3
+// decimals, so re-importing an exported file never "changes" a name with a double space or a stock of 1.23456.
+const round3 = (n) => Math.round(n * 1000) / 1000;
 const sameValue = (field, a, b) => {
-  if (field.type === "text") return cellText(a) === cellText(b);
+  if (field.type === "text") return cellText(a).replace(/\s+/g, " ") === cellText(b).replace(/\s+/g, " ");
   if (field.type === "bool") return !!a === !!b;
-  const na = a == null || a === "" ? null : Number(a); const nb = b == null || b === "" ? null : Number(b);
+  const na = a == null || a === "" ? null : round3(Number(a)); const nb = b == null || b === "" ? null : round3(Number(b));
   return na === nb;
 };
 export function itemFieldValue(item, key) {
@@ -170,6 +179,7 @@ export function itemFieldValue(item, key) {
   switch (key) {
     case "vendorLinks": return (Array.isArray(item.vendorLinks) ? item.vendorLinks : []).map((l) => l?.vendorName || l?.name || "").filter(Boolean).join(", ");
     case "isCritical": return !!item.isCritical;
+    case "code": return displayItemCode(item.code);   // "No code yet" placeholder → empty Code cell
     default: return item[key] ?? "";
   }
 }
@@ -274,6 +284,12 @@ export function buildImportPlan(opts) {
       else if (!p.empty) vals[key] = p.value;
     }
     const keyVal = vals[keyField];
+    // audit 2027-01-02: 2.5 as the stock of a "Nos" item was saved silently (the unit is the file's, else the item's)
+    if ("stock" in vals) {
+      const unit = vals.unit || (byNick.get(normNickname(keyVal)) || {}).unit;
+      const wp = wholeQtyProblem(vals.stock, unit);
+      if (wp) errors.push({ field: "stock", message: `Stock ${vals.stock}: ${wp}` });
+    }
     return { rowNo: r.rowNo, cells: r.cells, vals, errors, warnings, key: normNickname(keyVal), keyRaw: keyVal ?? "" };
   });
   // duplicates inside the file (strict key): EVERY occurrence is an error (the ERP never guesses which row is
@@ -306,11 +322,7 @@ export function buildImportPlan(opts) {
     p.near = { item: it, choice, createBlocked };
   }
 
-  for (const p of pre) {
-    if (skips.has(p.rowNo) || !p.key || byNick.has(p.key) || sameAs[p.rowNo] || p.near?.choice === NEAR_ADD) continue;
-    const c = (cellText(p.vals.code) || cellText(p.keyRaw)).toUpperCase();
-    (newCodeRows.get(c) || newCodeRows.set(c, []).get(c)).push(p.rowNo);
-  }
+  // (codes the new rows / placeholder fills get are checked for clashes after the main pass, below)
 
   const out = []; const claimed = new Map();
   for (const p of pre) {
@@ -346,7 +358,13 @@ export function buildImportPlan(opts) {
       for (const [key, v] of Object.entries(p.vals)) {
         const f = FIELD_BY_KEY[key];
         if (f.createOnly) {
-          if (!sameValue(f, itemFieldValue(item, key), v)) row.warnings.push({ field: key, message: `Code differs (${item.code} in ERP) — codes are not changed by import` });
+          // owner 2027-01-02 16:36: an item that still has the "No code yet" placeholder gets the file's real code
+          if (isPlaceholderCode(item.code) && cellText(v)) {
+            row.changes.code = cellText(v); row.codeFill = true;
+            row.diffs.push({ field: "code", label: f.label, old: NO_CODE_LABEL, new: cellText(v) });
+            if (codes.has(cellText(v).toUpperCase())) row.errors.push({ field: "code", message: `Code ${cellText(v)} is already used by another item` });
+            (newCodeRows.get(cellText(v).toUpperCase()) || newCodeRows.set(cellText(v).toUpperCase(), []).get(cellText(v).toUpperCase())).push(row);
+          } else if (!sameValue(f, itemFieldValue(item, key), v)) row.warnings.push({ field: key, message: `Code differs (${item.code} in ERP) — codes are not changed by import` });
           continue;
         }
         if (key === "nickname" && !forced && normNickname(item.nickname) === normNickname(v) && cellText(item.nickname) !== v) {
@@ -372,12 +390,18 @@ export function buildImportPlan(opts) {
       for (const [key, v] of Object.entries(p.vals)) row.changes[key] = v;
       row.changes.nickname = p.keyRaw;
       if (!("stock" in row.changes)) row.changes.stock = 0;
-      const code = cellText(row.changes.code) || cellText(p.keyRaw);
+      // nothing is guessed (owner 2027-01-02 16:36): no Code → "No code yet" placeholder, no Category →
+      // "Uncategorised", no Item Name → the nickname is stored as the name (toRpcRows / applyPlanLocal fill them)
+      const code = cellText(row.changes.code);
+      if (!code) row.noCode = true;
+      if (!cellText(row.changes.category)) row.noCategory = true;
+      if (!cellText(row.changes.name)) row.noName = true;
       const arch = archivedNick.get(p.key);
       if (arch) row.errors.push({ field: "nickname", message: `Nickname "${p.keyRaw}" belongs to an archived item (${arch.name || arch.code}) — restore it from Archived or use another nickname` });
-      const sameCode = newCodeRows.get(code.toUpperCase()) || [];
-      if (sameCode.length > 1) row.errors.push({ field: "code", message: `Code "${code}" would be given to rows ${sameCode.join(", ")} — codes must be unique` });
-      if (codes.has(code.toUpperCase())) row.errors.push({ field: "code", message: row.changes.code ? `Code ${code} is already used by another item` : `Code "${code}" (the nickname, used as the item code) is already used by another item — add a Code column or mark as same` });
+      if (code) {
+        (newCodeRows.get(code.toUpperCase()) || newCodeRows.set(code.toUpperCase(), []).get(code.toUpperCase())).push(row);
+        if (codes.has(code.toUpperCase())) row.errors.push({ field: "code", message: `Code ${code} is already used by another item` });
+      }
       // near-duplicates against the ERP: same item name without nickname, or loosely equal nickname / name
       const byNm = byName.get(normNickname(p.vals.name || p.keyRaw));
       const loose = byLoose.get(looseKey(p.keyRaw)) || (p.vals.name ? byLoose.get(looseKey(p.vals.name)) : null);
@@ -391,21 +415,34 @@ export function buildImportPlan(opts) {
     if (row.errors.length) row.status = "error";
     out.push(row);
   }
-  const counts = { new: 0, update: 0, error: 0, nochange: 0, skipped: 0, warning: 0, stale: 0, near: 0, nearAdd: 0, nearNew: 0, total: out.length };
+  // a code given to two rows (new items and / or placeholder fills): an error on each of them
+  for (const [c, list] of newCodeRows) {
+    if (list.length < 2) continue;
+    for (const r of list) { r.errors.push({ field: "code", message: `Code "${c}" would be given to rows ${list.map((x) => x.rowNo).join(", ")} — codes must be unique` }); r.status = "error"; }
+  }
+  const counts = { new: 0, update: 0, error: 0, nochange: 0, skipped: 0, warning: 0, stale: 0, near: 0, nearAdd: 0, nearNew: 0, noCode: 0, noCategory: 0, noName: 0, codeFill: 0, total: out.length };
   for (const r of out) {
+    if (r.status === "new") { if (r.noCode) counts.noCode++; if (r.noCategory) counts.noCategory++; if (r.noName) counts.noName++; }
+    if (r.status === "update" && r.codeFill) counts.codeFill++;
     counts[r.status]++; if (r.warnings.length && r.status !== "skipped") counts.warning++; if (r.stale) counts.stale++;
     if (r.near && r.status !== "skipped") { counts.near++; if (r.near.choice === NEAR_NEW) counts.nearNew++; else counts.nearAdd++; }
   }
-  return { rows: out, counts, canApply: counts.error === 0 && counts.new + counts.update > 0 };
+  return { rows: out, counts, canApply: counts.error === 0 && counts.new + counts.update > 0, takenCodes: codes };
 }
 
 // ── payload for item_import_stage (database column names) ──────────────────
 export function toRpcRows(plan) {
   const out = [];
+  const taken = new Set(plan?.takenCodes || []);
   for (const r of plan?.rows || []) {
     if (r.status !== "new" && r.status !== "update") continue;
     const changes = {};
-    for (const [k, v] of Object.entries(r.changes)) { const f = FIELD_BY_KEY[k]; if (f?.db && !(r.status === "update" && f.createOnly)) changes[f.db] = v; }
+    for (const [k, v] of Object.entries(r.changes)) { const f = FIELD_BY_KEY[k]; if (f?.db && !(r.status === "update" && f.createOnly && !r.codeFill)) changes[f.db] = v; }
+    if (r.status === "new") {   // nothing guessed: placeholder code, Uncategorised, nickname as the (NOT NULL) name
+      if (!cellText(changes.code)) changes.code = newPlaceholderCode(taken);
+      if (!cellText(changes.category)) changes.category = UNCATEGORISED;
+      if (!cellText(changes.name)) changes.name = cellText(r.changes.nickname);
+    }
     out.push({ row_no: r.rowNo, action: r.status === "new" ? "create" : "update", item_id: r.item?.id || null, item_code: r.item?.code || null, changes, expected_stock: r.status === "update" && "stock" in r.changes ? r.expectedStock : null });
   }
   return out;
@@ -432,12 +469,15 @@ export function applyPlanLocal(grouped, plan, { batchId, fileName = "", now = ne
   // one lookup map (no per-row scan of 5000 items); moved / replaced rows are fixed up once at the end
   const pos = new Map();
   for (const [c, l] of Object.entries(next)) l.forEach((x, i) => { if (x) pos.set(itemKeyOf(x), { c, i }); });
+  const taken = new Set();   // codes in use, so a new "No code yet" placeholder never repeats one
+  for (const l of Object.values(next)) for (const x of l || []) if (x?.code) taken.add(String(x.code).trim().toUpperCase());
+  for (const x of plan?.takenCodes || []) taken.add(x);
   const moved = [];
   const stockEvents = [];
   const dateStr = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   for (const r of plan?.rows || []) {
     if (r.status === "update") {
-      const keys = Object.keys(r.changes).filter((k) => !FIELD_BY_KEY[k]?.createOnly);
+      const keys = Object.keys(r.changes).filter((k) => !FIELD_BY_KEY[k]?.createOnly || (k === "code" && r.codeFill));
       const at = pos.get(itemKeyOf(r.item));
       const cat = at ? at.c : null, idx = at ? at.i : -1;
       if (idx < 0 || !next[cat][idx]) throw new Error(`Item ${r.item?.name || r.key} is no longer in the list — nothing was applied`);
@@ -457,13 +497,13 @@ export function applyPlanLocal(grouped, plan, { batchId, fileName = "", now = ne
       }
       if (newCat === cat) next[cat][idx] = after;
       else { next[cat][idx] = null; moved.push([newCat, after]); }
-      batch.rows.push({ action: "update", code: before.code, category: cat, newCategory: newCat, previous, applied: pick(after, keys) });
+      batch.rows.push({ action: "update", code: after.code, category: cat, newCategory: newCat, previous, applied: pick(after, keys) });
     } else if (r.status === "new") {
       const c = r.changes;
-      const cat = cellText(c.category) || "Mechanical";
+      const cat = cellText(c.category) || UNCATEGORISED;
       const stock = Number(c.stock) || 0, min = Number(c.min) || 0;
       const item = {
-        id: undefined, code: cellText(c.code) || cellText(c.nickname), nickname: cellText(c.nickname), name: cellText(c.name) || cellText(c.nickname),
+        id: undefined, code: cellText(c.code) || newPlaceholderCode(taken), nickname: cellText(c.nickname), name: cellText(c.name) || cellText(c.nickname),
         category: cat, unit: cellText(c.unit), stock, min, max: Number(c.max) || 0, reorderLevel: Number(c.reorderLevel) || 0,
         location: cellText(c.location), isCritical: !!c.isCritical, lastPurchaseRate: Number(c.lastPurchaseRate) || 0,
         defaultPurchaseRate: c.defaultPurchaseRate ?? null, gstRate: c.gstRate ?? null, vendorLinks: [], vendor: "",

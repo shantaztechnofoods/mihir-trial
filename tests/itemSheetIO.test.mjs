@@ -10,6 +10,8 @@ import {
   buildImportPlan, toRpcRows, buildExportAoa, buildExportMetaAoa, readExportMeta, exportColumns, applyPlanLocal,
   undoBatchLocal, errorRowsAoa, isItemSheetAdmin, statusFor, chunk, flattenItems, bulkNearChoice, nearDuplicateLabel, pinProblemRows,
 } from "../src/modules/item-master/itemSheetIO.js";
+import { newItemDefaultsLine, mappingConflicts, sheetReadOptions } from "../src/modules/item-master/itemImportPreview.js";
+import { isPlaceholderCode, displayItemCode, newPlaceholderCode, NO_CODE_LABEL, UNCATEGORISED } from "../src/utils/itemCode.js";
 
 const FX = new URL("./fixtures/item-import/", import.meta.url);
 const readAoa = (name) => {
@@ -76,19 +78,21 @@ test("same values → No change; case / spacing of the nickname is not a change"
   assert.equal(p.canApply, false);
 });
 
-test("new item: empty stock → 0, empty unit stays blank, code = file code else nickname (never invented)", () => {
+test("new item: empty stock → 0, empty unit stays blank, code = file code else a \"No code yet\" placeholder (never the nickname)", () => {
   const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["New X", "", ""] }, { rowNo: 3, cells: ["New Y", "4", "C-9"] }], mapping: { 0: "nickname", 1: "stock", 2: "code" }, items: {} });
   assert.deepEqual(p.rows[0].changes, { nickname: "New X", stock: 0 });
-  assert.deepEqual(toRpcRows(p)[1].changes, { stock: 4, code: "C-9", nickname: "New Y" });
+  assert.deepEqual(toRpcRows(p)[1].changes, { stock: 4, code: "C-9", nickname: "New Y", category: "Uncategorised", name: "New Y" });
+  assert.match(toRpcRows(p)[0].changes.code, /^NC-[0-9A-Z]{10}$/);
   const { grouped } = applyPlanLocal({}, p, { batchId: "b1" });
   const x = flattenItems(grouped).find((i) => i.nickname === "New X");
-  assert.equal(x.code, "New X"); assert.equal(x.unit, ""); assert.equal(x.stock, 0);
+  assert.ok(isPlaceholderCode(x.code)); assert.notEqual(x.code, "New X"); assert.equal(x.unit, ""); assert.equal(x.stock, 0);
   assert.equal(flattenItems(grouped).find((i) => i.nickname === "New Y").code, "C-9");
 });
 
-test("new item whose code (or nickname-as-code) is already taken is an error", () => {
+test("new item whose file code is already taken is an error; a nickname equal to another item's code is fine (the nickname is never the code)", () => {
   const items = { Mechanical: [item({ code: "BOLT A", nickname: "" , name: "Something"})] };
-  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A"] }], mapping: { 0: "nickname" }, items });
+  assert.equal(buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A"] }], mapping: { 0: "nickname" }, items }).rows[0].status, "new");
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Nut Z", "bolt a"] }], mapping: { 0: "nickname", 1: "code" }, items });
   assert.equal(p.rows[0].status, "error");
 });
 
@@ -177,7 +181,9 @@ test("near-duplicate choice → commit payload: Add = update of that item id (on
   assert.equal(flat.length, 1); assert.equal(flat[0].stock, 5); assert.equal(flat[0].min, 7); assert.equal(flat[0].nickname, "SS Bolt 10");
   const mk = buildImportPlan({ rows, mapping, items, nearChoice: { 2: "new" } });
   assert.equal(mk.canApply, true);
-  assert.deepEqual(toRpcRows(mk), [{ row_no: 2, action: "create", item_id: null, item_code: null, changes: { nickname: "ss bolt-10", stock: 5, unit: "Nos" }, expected_stock: null }]);
+  const mkRpc = toRpcRows(mk);
+  assert.match(mkRpc[0].changes.code, /^NC-[0-9A-Z]{10}$/);
+  assert.deepEqual({ ...mkRpc[0], changes: { ...mkRpc[0].changes, code: "NC" } }, { row_no: 2, action: "create", item_id: null, item_code: null, changes: { nickname: "ss bolt-10", stock: 5, unit: "Nos", code: "NC", category: "Uncategorised", name: "ss bolt-10" }, expected_stock: null });
   assert.equal(flattenItems(applyPlanLocal(items, mk, { batchId: "n2" }).grouped).length, 2);
 });
 
@@ -202,6 +208,113 @@ test("near-duplicate choice: Create new refused when the exact nickname is taken
   assert.equal(two.canApply, false);
   const fixed = buildImportPlan({ rows: [{ rowNo: 2, cells: ["ss bolt-10", 5] }, { rowNo: 3, cells: ["SS_Bolt_10", 6] }], mapping, items, nearChoice: { 3: "new" } });
   assert.deepEqual(fixed.rows.map((r) => r.status), ["update", "new"]);
+});
+
+// ── no guessed fields (owner 2027-01-02 16:27 / 16:36: "अरे कोड अभी कंपलसरी नहीं है …") ──
+test("no guessing: Nickname + Stock only → placeholder code, Uncategorised, nickname as name; the preview says so plainly", () => {
+  const rows = Array.from({ length: 335 }, (_, i) => ({ rowNo: i + 2, cells: [`Part ${i + 1}`, i] }));
+  const p = buildImportPlan({ rows, mapping: { 0: "nickname", 1: "stock" }, items: {} });
+  assert.deepEqual([p.counts.new, p.counts.noCode, p.counts.noCategory, p.counts.noName], [335, 335, 335, 335]);
+  assert.equal(newItemDefaultsLine(p.counts), '335 new items — no Code in file: they will show "No code yet"; no Category: "Uncategorised"; no Item Name: the nickname is used as the name');
+  const rpc = toRpcRows(p);
+  assert.equal(rpc.every((r) => isPlaceholderCode(r.changes.code) && r.changes.category === "Uncategorised" && r.changes.name === r.changes.nickname), true);
+  assert.equal(new Set(rpc.map((r) => r.changes.code)).size, 335);   // every placeholder unique
+  assert.equal(rpc.some((r) => r.changes.category === "Mechanical" || r.changes.code === r.changes.nickname), false);
+  const { grouped } = applyPlanLocal({}, p, { batchId: "ng" });
+  assert.deepEqual(Object.keys(grouped), ["Uncategorised"]);
+  assert.equal(flattenItems(grouped).every((i) => isPlaceholderCode(i.code) && displayItemCode(i.code) === "" && i.unit === ""), true);
+  // with a Code / Category / Name column nothing is defaulted and the line is empty; partly empty cells are counted
+  const q = buildImportPlan({ rows: [{ rowNo: 2, cells: ["A", "C-1", "Fasteners", "Bolt A"] }, { rowNo: 3, cells: ["B", "", "Fasteners", "Bolt B"] }], mapping: { 0: "nickname", 1: "code", 2: "category", 3: "name" }, items: {} });
+  assert.equal(newItemDefaultsLine(q.counts), '2 new items — 1 no Code in file: they will show "No code yet"');
+  assert.equal(newItemDefaultsLine({ new: 1, noCode: 0, noCategory: 0, noName: 0 }), "");
+  assert.equal(NO_CODE_LABEL, "No code yet"); assert.equal(UNCATEGORISED, "Uncategorised");
+});
+
+test("placeholder codes: pattern, display, unique generation; export writes an empty Code cell", () => {
+  assert.equal(isPlaceholderCode("NC-AB12CD34EF"), true);
+  for (const c of ["NC-100", "nc-ab12cd34ef", "OIL-HYD46", "", null]) assert.equal(isPlaceholderCode(c), false, String(c));
+  assert.equal(displayItemCode("NC-AB12CD34EF"), ""); assert.equal(displayItemCode("C-9"), "C-9");
+  const taken = new Set(["NC-0000000000"]); let n = 0; const seq = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const code = newPlaceholderCode(taken, () => seq[n++ % seq.length]);
+  assert.notEqual(code, "NC-0000000000"); assert.ok(taken.has(code));   // a taken placeholder is never repeated
+  const items = { Uncategorised: [item({ code: "NC-AB12CD34EF", nickname: "Bolt A", category: "Uncategorised" })] };
+  const aoa = buildExportAoa(items, ["code", "stock"]);
+  assert.deepEqual(aoa[1].slice(0, 2), ["Bolt A", ""]);
+});
+
+test("a later import WITH Code / Item Name / Category matched by nickname fills them; a real code still never changes", () => {
+  const items = { Uncategorised: [
+    item({ id: "u1", code: "NC-AB12CD34EF", nickname: "SS Bolt 10", name: "SS Bolt 10", category: "Uncategorised", stock: 4 }),
+    item({ id: "u2", code: "NC-ZZ12CD34EF", nickname: "Washer 8", name: "Washer 8", category: "Uncategorised" }),
+  ], Fasteners: [item({ id: "r1", code: "REAL-1", nickname: "Real Bolt", category: "Fasteners" })] };
+  const mapping = { 0: "nickname", 1: "code", 2: "name", 3: "category" };
+  const p = buildImportPlan({ rows: [
+    { rowNo: 2, cells: ["ss bolt 10", "SSB-10", "SS Bolt 10 mm", "Fasteners"] },
+    { rowNo: 3, cells: ["Washer 8", "", "", ""] },            // empty cells: nothing changes, placeholder stays
+    { rowNo: 4, cells: ["Real Bolt", "XX-1", "", ""] },        // real code: warning only
+  ], mapping, items });
+  const [a, b, c] = p.rows;
+  assert.equal(a.status, "update"); assert.equal(a.codeFill, true);
+  assert.deepEqual(a.changes, { code: "SSB-10", name: "SS Bolt 10 mm", category: "Fasteners" });
+  assert.deepEqual(a.diffs.find((d) => d.field === "code"), { field: "code", label: "Code", old: "No code yet", new: "SSB-10" });
+  assert.equal(b.status, "nochange");
+  assert.equal(c.status, "nochange"); assert.match(c.warnings[0].message, /codes are not changed by import/);
+  assert.equal(p.counts.codeFill, 1);
+  assert.deepEqual(toRpcRows(p), [{ row_no: 2, action: "update", item_id: "u1", item_code: "NC-AB12CD34EF", changes: { code: "SSB-10", name: "SS Bolt 10 mm", category: "Fasteners" }, expected_stock: null }]);
+  // local apply + undo: the code is filled, then undo puts the placeholder, name and category back
+  const { grouped, batch } = applyPlanLocal(items, p, { batchId: "fill" });
+  const filled = flattenItems(grouped).find((i) => i.nickname === "SS Bolt 10");
+  assert.deepEqual([filled.code, filled.name, filled.category], ["SSB-10", "SS Bolt 10 mm", "Fasteners"]);
+  assert.ok(grouped.Fasteners.some((i) => i.code === "SSB-10"));
+  const u = undoBatchLocal(grouped, batch);
+  assert.equal(u.ok, true, u.error);
+  const back = flattenItems(u.grouped).find((i) => i.nickname === "SS Bolt 10");
+  assert.deepEqual([back.code, back.name, back.category], ["NC-AB12CD34EF", "SS Bolt 10", "Uncategorised"]);
+  // the filled code clashes with another item, or two rows give the same code → error
+  const clash = buildImportPlan({ rows: [{ rowNo: 2, cells: ["SS Bolt 10", "real-1", "", ""] }], mapping, items });
+  assert.equal(clash.rows[0].status, "error"); assert.match(clash.rows[0].errors[0].message, /already used by another item/);
+  const twice = buildImportPlan({ rows: [{ rowNo: 2, cells: ["SS Bolt 10", "K-1", "", ""] }, { rowNo: 3, cells: ["New Part", "K-1", "", ""] }], mapping, items });
+  assert.deepEqual(twice.rows.map((r) => r.status), ["error", "error"]); assert.match(twice.rows[1].errors[0].message, /would be given to rows 2, 3/);
+});
+
+// ── import / export audit (owner 2027-01-02 16:46: "जहाँ पे भी इन फ्यूचर कुछ गलती हो सके … वो सब ठीक करो") ──
+test("audit: an HSN / Type / Reorder Qty column is never auto-mapped to Code / Category / Reorder Level", () => {
+  const m = suggestMapping(["Nickname", "HSN Code", "HSN", "Type", "Reorder Qty", "Item Code"]);
+  assert.deepEqual(m, { 0: "nickname", 5: "code" });
+  assert.deepEqual(suggestMapping(["Nickname", "HSN Code", "Reorder Qty"]), { 0: "nickname" });   // even with no other code column
+});
+
+test("audit: two columns that both look like Stock are named (used / ignored), never silently dropped", () => {
+  const headers = ["Nickname", "Opening Stock", "Closing Stock"];
+  const map = suggestMapping(headers);
+  assert.equal(Object.values(map).filter((k) => k === "stock").length, 1);
+  assert.deepEqual(mappingConflicts(headers, map), [{ field: "Stock", used: "Opening Stock", ignored: "Closing Stock" }]);
+  assert.deepEqual(mappingConflicts(["Nickname", "Stock", "Unit"], suggestMapping(["Nickname", "Stock", "Unit"])), []);
+});
+
+test("audit: re-importing an exported file changes nothing (double spaces, 5-decimal stock)", () => {
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A", name: "SS  Bolt   A", stock: 1.23456, unit: "Kg", location: "Rack  2" })] };
+  const aoa = buildExportAoa(items, ["name", "code", "stock", "unit", "location", "min", "isCritical"]);
+  const sheet = sheetFromAoa(aoa, 0);
+  const p = buildImportPlan({ rows: sheet.rows, mapping: suggestMapping(sheet.headers), items });
+  assert.equal(p.rows[0].status, "nochange", JSON.stringify(p.rows[0].diffs));
+});
+
+test("audit: a CSV keeps leading zeros in codes and nicknames (read as text)", () => {
+  assert.deepEqual(sheetReadOptions("items.CSV"), { type: "array", raw: true });
+  assert.deepEqual(sheetReadOptions("items.xlsx"), { type: "array" });
+  const buf = new TextEncoder().encode("Nickname,Code,Stock\n0123,007,5\n");
+  const wb = XLSX.read(buf, sheetReadOptions("x.csv"));
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true });
+  const p = buildImportPlan({ rows: sheetFromAoa(aoa, 0).rows, mapping: { 0: "nickname", 1: "code", 2: "stock" }, items: {} });
+  assert.deepEqual([p.rows[0].changes.nickname, p.rows[0].changes.code, p.rows[0].changes.stock], ["0123", "007", 5]);
+});
+
+test("audit: 2.5 as the stock of a Nos item is an error (file unit, else the item's unit); Kg may have decimals", () => {
+  const items = { Mechanical: [item({ code: "A1", nickname: "Bolt A", unit: "Nos", stock: 1 })] };
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Bolt A", 2.5, ""] }, { rowNo: 3, cells: ["New N", 1.5, "Nos"] }, { rowNo: 4, cells: ["New K", 1.5, "Kg"] }], mapping: { 0: "nickname", 1: "stock", 2: "unit" }, items });
+  assert.deepEqual(p.rows.map((r) => r.status), ["error", "error", "new"]);
+  assert.match(p.rows[0].errors[0].message, /whole numbers/);
 });
 
 test("a code in the file never changes an existing item's code (warning only)", () => {
@@ -250,8 +363,8 @@ test("local apply + undo restores previous values exactly; created items are arc
   assert.equal(u.ok, true);
   const a2 = flattenItems(u.grouped).find((i) => i.code === "A1");
   assert.deepEqual([a2.stock, a2.min], [10, 5]);
-  assert.equal(flattenItems(u.grouped).some((i) => i.code === "New C"), false);
-  assert.equal(u.archivedRows[0].item.code, "New C");
+  assert.equal(flattenItems(u.grouped).some((i) => i.name === "New C"), false);
+  assert.equal(u.archivedRows[0].item.name, "New C"); assert.ok(isPlaceholderCode(u.archivedRows[0].item.code));
   assert.equal(a2.status, statusFor(10, 5));
 });
 

@@ -11,8 +11,9 @@ import {
   IMPORTABLE_FIELDS, FIELD_BY_KEY, MATCH_KEYS, EXPORT_META_SHEET, UNDO_WINDOW_MS,
   readExportMeta, suggestMapping, detectHeaderRowIndex,
   sheetFromAoa, buildImportPlan, errorRowsAoa, itemKeyOf,
-  mappingSummary, importSummaryLine, pinProblemRows, NEAR_ADD, NEAR_NEW, bulkNearChoice,
+  mappingSummary, importSummaryLine, pinProblemRows, NEAR_ADD, NEAR_NEW, bulkNearChoice, 
 } from "./itemSheetIO.js";
+import { newItemDefaultsLine, mappingConflicts, sheetReadOptions } from "./itemImportPreview.js";
 import { sameId } from "../../utils/sameId.js";
 import "./item-sheet-io.css";
 
@@ -101,7 +102,7 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
     try {
       const t0 = performance.now();
       const XLSX = await loadXLSX();
-      const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const wb = XLSX.read(await file.arrayBuffer(), sheetReadOptions(file.name));
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", blankrows: true, raw: true });
       if (!rows.length) { setError("The file is empty."); return; }
@@ -238,6 +239,9 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
               <li key={p.col} className="isio-pair"><span className="isio-strong isio-ellipsis">{p.file}</span><span aria-hidden className="isio-arrow">→</span><span className="isio-ellipsis">{p.field}</span></li>
             ))}
           </ul>
+          {mappingConflicts(sheet.headers, mapping).map((m) => (
+            <div key={m.ignored} className="isio-warnbox" data-testid="item-import-map-conflict">Two columns look like {m.field}: "{m.used}" is used, "{m.ignored}" is ignored. Press Change if that is wrong.</div>
+          ))}
           <div className="isio-muted">{ms.ignored > 0 ? `${ms.ignored} other column${ms.ignored === 1 ? "" : "s"} will be ignored. ` : ""}Only these columns can change. An empty cell never changes an existing value.</div>
         </Shell>
       );
@@ -297,6 +301,7 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
           </div>
         </>}>
         <div className="isio-sumline" data-testid="item-import-summary">{importSummaryLine(c)}</div>
+        {newItemDefaultsLine(c) && <div className="isio-warnbox" data-testid="item-import-defaults">{newItemDefaultsLine(c)}. Nothing is guessed — a later import with these columns fills them.</div>}
         {c.stale > 0 && <div className="isio-warnbox" data-testid="item-import-stale">Stock changed in the ERP after this file was exported: {c.stale} row{c.stale === 1 ? "" : "s"}. Check them below.</div>}
         {c.error > 0 && (
           <div className="isio-error isio-row" role="alert">

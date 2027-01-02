@@ -85,8 +85,9 @@ SELECT pg_temp.chk('only mapped fields changed (OLD-1 min 7 stock 12, unit kept)
   (SELECT min_stock=7 AND stock=12 AND unit='Nos' AND name='Old bolt' AND nickname='Bolt A' FROM items WHERE code='OLD-1'));
 SELECT pg_temp.chk('OLD-2 nickname + stock 4, unit still NULL',
   (SELECT nickname='Nut B' AND stock=4 AND unit IS NULL FROM items WHERE code='OLD-2'));
-SELECT pg_temp.chk('new item: code = nickname, stock 0, unit NULL, name = nickname',
-  (SELECT stock=0 AND unit IS NULL AND name='New C' FROM items WHERE code='New C'));
+-- since 126 (owner 2027-01-02 16:36): no code in the file → a "No code yet" placeholder, never the nickname
+SELECT pg_temp.chk('new item: placeholder code (not the nickname), stock 0, unit NULL, name = nickname, Uncategorised',
+  (SELECT stock=0 AND unit IS NULL AND code ~ '^NC-[0-9A-Z]{10}$' AND category='Uncategorised' FROM items WHERE name='New C'));
 SELECT pg_temp.chk('history label: correction for OLD-1',
   EXISTS (SELECT 1 FROM item_history WHERE item_code='OLD-1' AND event_type='Stock correction (import)' AND quantity_change=2));
 SELECT pg_temp.chk('history label: opening stock for OLD-2',
@@ -144,7 +145,7 @@ SELECT pg_temp.chk('undo restored OLD-1 exactly (min 5, stock 10)',
 SELECT pg_temp.chk('undo restored OLD-2 (nickname NULL, stock 0)',
   (SELECT nickname IS NULL AND stock=0 FROM items WHERE code='OLD-2'));
 SELECT pg_temp.chk('undo archived (not deleted) the new item, nickname cleared',
-  (SELECT is_active=false AND nickname IS NULL FROM items WHERE code='New C'));
+  (SELECT is_active=false AND nickname IS NULL FROM items WHERE name='New C'));
 SELECT pg_temp.chk('undo wrote reverse stock movements (2)',
   (SELECT count(*) FROM stock_movements WHERE reference_type='item_import_undo') = 2);
 SELECT pg_temp.chk('audit item_import_undone', EXISTS (SELECT 1 FROM audit_log WHERE type='item_import_undone'));
@@ -199,9 +200,9 @@ SELECT pg_temp.chk('undo B11 ok', pg_temp.q_user(:AD, format($q$SELECT public.it
 SELECT pg_temp.chk('undo: OLD-2 stock back to 0 and trend ends with 0',
   (SELECT stock = 0 AND (trend->>(jsonb_array_length(trend)-1))::numeric = 0 FROM items WHERE code='OLD-2'));
 SELECT pg_temp.chk('undo: created item archived with stock 0 and a reversing movement + history row',
-  (SELECT stock = 0 AND is_active = false FROM items WHERE code='New E')
-  AND EXISTS (SELECT 1 FROM stock_movements WHERE item_code='New E' AND qty = -6 AND after_stock = 0)
-  AND EXISTS (SELECT 1 FROM item_history WHERE item_code='New E' AND event_type='Import undone (item archived)' AND quantity_change = -6));
+  (SELECT stock = 0 AND is_active = false FROM items WHERE name='New E')
+  AND EXISTS (SELECT 1 FROM stock_movements WHERE item_code=(SELECT code FROM items WHERE name='New E') AND qty = -6 AND after_stock = 0)
+  AND EXISTS (SELECT 1 FROM item_history WHERE item_code=(SELECT code FROM items WHERE name='New E') AND event_type='Import undone (item archived)' AND quantity_change = -6));
 
 SELECT 'PASSED ' || count(*) FILTER (WHERE ok) FROM t_results;
 SELECT 'FAILED ' || count(*) FILTER (WHERE NOT ok) FROM t_results;

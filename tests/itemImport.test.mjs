@@ -51,8 +51,8 @@ test("mapRow — Name only (every other column blank): defaults applied", () => 
   const r = mapRow({ "Name": "Spindle Bearing 6205 ZZ" });
   assert.equal(r.name,             "Spindle Bearing 6205 ZZ");
   assert.equal(r.code,             "");                       // no HSN → blank, App auto-gens
-  assert.equal(r.unit,             "Nos");
-  assert.equal(r.category,         "Mechanical");
+  assert.equal(r.unit,             "");              // owner 2027-01-02 16:46: never a guessed "Nos"
+  assert.equal(r.category,         "Uncategorised"); // never a guessed "Mechanical"
   assert.equal(r.stock,            0);
   assert.equal(r.min,              0);
   assert.equal(r.location,         "");
@@ -70,8 +70,8 @@ test("mapRow — Name + HSN Code: HSN becomes the Item Code", () => {
   assert.equal(r.name, "Spindle Oil ISO 10");
   assert.equal(r.code, "27101981");
   // Defaults still apply for the non-spec columns
-  assert.equal(r.unit,     "Nos");
-  assert.equal(r.category, "Mechanical");
+  assert.equal(r.unit,     "");
+  assert.equal(r.category, "Uncategorised");
   assert.equal(r.stock,    0);
 });
 
@@ -103,8 +103,8 @@ test("mapRow — other columns in the sheet are IGNORED per spec", () => {
   assert.equal(r.name, "Hydraulic Oil");
   assert.equal(r.code, "27101981");
   // Spec: every other field MUST come from defaults — sheet values ignored
-  assert.equal(r.unit,             "Nos");
-  assert.equal(r.category,         "Mechanical");
+  assert.equal(r.unit,             "");              // owner 2027-01-02 16:46: never a guessed "Nos"
+  assert.equal(r.category,         "Uncategorised"); // never a guessed "Mechanical"
   assert.equal(r.stock,            0);
   assert.equal(r.min,              0);
   assert.equal(r.location,         "");
@@ -257,8 +257,8 @@ test("ITEM_IMPORT_DEFAULTS — frozen and exposes every spec field", () => {
   assert.ok(Object.isFrozen(ITEM_IMPORT_DEFAULTS));
   assert.equal(ITEM_IMPORT_DEFAULTS.stock,            0);
   assert.equal(ITEM_IMPORT_DEFAULTS.min,              0);
-  assert.equal(ITEM_IMPORT_DEFAULTS.unit,             "Nos");
-  assert.equal(ITEM_IMPORT_DEFAULTS.category,         "Mechanical");
+  assert.equal(ITEM_IMPORT_DEFAULTS.unit,             "");             // owner 2027-01-02 16:46: nothing guessed
+  assert.equal(ITEM_IMPORT_DEFAULTS.category,         "Uncategorised");
   assert.equal(ITEM_IMPORT_DEFAULTS.location,         "");
   assert.deepEqual(ITEM_IMPORT_DEFAULTS.vendorLinks,  []);
   assert.equal(ITEM_IMPORT_DEFAULTS.lastPurchaseRate, 0);
@@ -399,8 +399,8 @@ test("buildRowsFromSheet — title row above + parseRows → preview shows items
   assert.equal(parsed[2].code, "27101981");                            // number → string
   // Defaults applied; other sheet columns ignored
   for (const r of parsed) {
-    assert.equal(r.unit,             "Nos");
-    assert.equal(r.category,         "Mechanical");
+    assert.equal(r.unit,             "");              // owner 2027-01-02 16:46: never a guessed "Nos"
+    assert.equal(r.category,         "Uncategorised"); // never a guessed "Mechanical"
     assert.equal(r.lastPurchaseRate, 0);
     assert.equal(r._status,          "ready");
   }
@@ -437,8 +437,8 @@ test("operator's mixed sheet (Name + HSN), blank rows skipped, no duplicates", (
   assert.equal(out[3].code, "");            // blank HSN — App will auto-gen
   // Defaults applied uniformly
   for (const r of out) {
-    assert.equal(r.unit,             "Nos");
-    assert.equal(r.category,         "Mechanical");
+    assert.equal(r.unit,             "");              // owner 2027-01-02 16:46: never a guessed "Nos"
+    assert.equal(r.category,         "Uncategorised"); // never a guessed "Mechanical"
     assert.equal(r.stock,            0);
     assert.equal(r.min,              0);
     assert.equal(r.lastPurchaseRate, 0);

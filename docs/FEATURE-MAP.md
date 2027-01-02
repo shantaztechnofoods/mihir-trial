@@ -369,6 +369,24 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   changed after the import; audit `item_import_undone`. Recent imports list: `handleListItemImports`. Since 18:11 the old **Export** and
   **Import Items** are folded into the one Export / Import (next entry). Search also matches the nickname; the item popup shows it. Tests: `tests/itemSheetIO.test.mjs`,
   `tests/db/122_item_nickname_import_tests.sql`, `tests/e2e/item-sheet-io.mjs`.
+* **Import: nothing guessed — "No code yet" / "Uncategorised"** (2027-01-02, owner 16:27 / 16:36 "अरे कोड अभी कंपलसरी नहीं है, ऐसा
+  कर दो यार, क्योंकि कोड मैं बाद में बना लूंगा या इंपोर्ट भी कर लूंगा मेरी मर्जी हुई तो", 16:46 audit "जहाँ पे भी इन फ्यूचर कुछ गलती हो
+  सके … वो सब ठीक करो"): a new item from a file without a Code (or an empty Code cell) gets an internal placeholder code `NC-` + 10
+  characters (`src/utils/itemCode.js`: `isPlaceholderCode`, `displayItemCode`, `newPlaceholderCode`; items.code stays NOT NULL UNIQUE),
+  shown as **No code yet** in the Item Master list, the item popup and the item form, and written as an empty Code cell in every
+  export — never the nickname. No Category → **Uncategorised** (never "Mechanical"); no Item Name → the nickname is stored as the name
+  (items.name is NOT NULL); a blank unit stays blank. The preview says it plainly (`newItemDefaultsLine`: "335 new items — no Code in
+  file: they will show "No code yet"; no Category: "Uncategorised""). Filling later: a later import WITH Code / Item Name / Category,
+  matched by nickname, fills them (Code: No code yet → X; a placeholder is the ONLY code an import may replace — migration 126
+  `item_import_commit` / `item_import_undo`, undo puts the placeholder back), or Item Master → Edit → type the code (the field starts
+  empty for a placeholder and may stay empty; the same BOM / pending / open-PO code lock as any code edit). Audit fixes in the same
+  flow: HSN / Type / Reorder Qty headers are never auto-mapped to Code / Category / Reorder Level; two columns that look like the same
+  field are named in **Columns look right?** ("Two columns look like Stock: … is used, … is ignored", `mappingConflicts`); re-importing
+  an exported file changes nothing (text compared with spaces collapsed, numbers at 3 decimals); a CSV is read as text
+  (`sheetReadOptions`) so "007" keeps its zeros; a fractional stock for a Nos item is an error; the Old format import no longer makes a
+  code from the name and no longer guesses Nos / Mechanical (`handleBulkAddItems`, `ITEM_IMPORT_DEFAULTS`). Tests:
+  `tests/itemSheetIO.test.mjs`, `tests/itemImport.test.mjs`, `tests/db/126_item_import_no_guess_tests.sql`, `tests/e2e/item-sheet-io.mjs`
+  rounds (10).
 * **Import: near-duplicate choice** (2027-01-02, owner 11:46 "ha aapki vaja sahi he is se duplicate item nai banegi sahi he esa yello
   nisan or option aayega toh vo kar sakte ho aap kam"): in the import preview (`ItemSheetImportWizard`, `ItemSheetIO.jsx`) a row whose
   nickname is not in the ERP but loosely matches an existing item's nickname (same letters ignoring case, spaces, punctuation — "ss

@@ -28,6 +28,7 @@ import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: 
 import { qtyProblem, qtyStepFor } from "../../shared/qtyRules.js";   // 2026-12-31 (bug hunt C)
 import { toast as appToast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 import { itemMasterTransferAllowed } from "./itemMasterAccess.js";
+import { displayItemCode, NO_CODE_LABEL } from "../../utils/itemCode.js";   // owner 2027-01-02 16:36: "No code yet"
 import { importWithReload } from "../../utils/lazyImport.js";
 import { createItemImportHandlers } from "./importHandlers.js";
 // 2027-01-01 (owner 15:16–15:37): Admin "Export sheet" / "Import sheet" — own lazy chunk, loaded on first tap.
@@ -370,10 +371,10 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
     <tr onClick={() => setSelectedItem({ item: { ...item }, category: item.category })} data-im-status={item.status}
         // Keyboard: Tab to the row, Enter/Space fires the same onClick (not from the row's own buttons).
         // style fontWeight "inherit": index.css gives [role="button"] font-weight 600; keeps the row text as it was.
-        role="button" tabIndex={0} aria-label={`${item.code} ${item.name}: open item details`} style={{ fontWeight: "inherit" }}
+        role="button" tabIndex={0} aria-label={`${displayItemCode(item.code) || NO_CODE_LABEL} ${item.name}: open item details`} style={{ fontWeight: "inherit" }}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
         className={`wu-imrow border-b border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors ${isCrit ? "bg-red-500/[0.025]" : ""} ${isNew ? "bg-blue-500/[0.08]" : ""}`}>
-      <td className="im-c-code px-4 py-4 text-xs font-mono font-bold text-blue-600 whitespace-nowrap">{item.code}</td>
+      <td className="im-c-code px-4 py-4 text-xs font-mono font-bold text-blue-600 whitespace-nowrap">{displayItemCode(item.code) || <span className="font-sans font-semibold" style={{ color: "var(--text-muted)" }} data-no-code="">{NO_CODE_LABEL}</span>}</td>
       <td className="im-c-name px-4 py-4 text-xs font-semibold max-w-[160px]" style={{ color: "var(--text-strong)" }}>
         <div className="truncate">{item.name}</div>
         {/* Idle stock (show-only): stock on hand, nothing in or out for 90+ days. */}
@@ -800,7 +801,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           // Every other login: the old one-tap Export, unchanged. Exports what the table shows (filters + sort applied).
           if (!sorted.length) { appToast.info("Nothing to export for current filters."); return; }
           const XLSX = await loadXLSX();
-          const ws = XLSX.utils.json_to_sheet(sorted.map((i) => ({ Code: i.code, Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })));
+          const ws = XLSX.utils.json_to_sheet(sorted.map((i) => ({ Code: displayItemCode(i.code), Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })));
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Items");
           XLSX.writeFile(wb, `item-master-${localIsoDate()}.xlsx`);
         }}><LeadIcon e="⬇️" />Export</Btn>}
@@ -866,7 +867,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                       border: i.status === "critical" ? "1px solid rgba(220,38,38,0.22)" : "1px solid rgba(217,119,6,0.22)",
                       color: i.status === "critical" ? "#dc2626" : "#b45309",
                     }}>
-              {i.code} · {i.stock} {i.unit}
+              {displayItemCode(i.code) || i.nickname || NO_CODE_LABEL} · {i.stock} {i.unit}
             </button>
           );
           return (
@@ -889,7 +890,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                     {alerts.slice(0, 10).map((i) => (
                       <span key={i.code} className="wu-attn-chip text-[10px] font-bold font-mono px-2 py-0.5 rounded-lg flex-shrink-0" data-status={i.status}
                             style={{ background: i.status === "critical" ? "rgba(220,38,38,0.08)" : "rgba(217,119,6,0.08)", border: i.status === "critical" ? "1px solid rgba(220,38,38,0.22)" : "1px solid rgba(217,119,6,0.22)", color: i.status === "critical" ? "#dc2626" : "#b45309" }}>
-                        {i.code} · {i.stock} {i.unit}
+                        {displayItemCode(i.code) || i.nickname || NO_CODE_LABEL} · {i.stock} {i.unit}
                       </span>
                     ))}
                     {alerts.length > 10 && (
