@@ -369,6 +369,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   changed after the import; audit `item_import_undone`. Recent imports list: `handleListItemImports`. Since 18:11 the old **Export** and
   **Import Items** are folded into the one Export / Import (next entry). Search also matches the nickname; the item popup shows it. Tests: `tests/itemSheetIO.test.mjs`,
   `tests/db/122_item_nickname_import_tests.sql`, `tests/e2e/item-sheet-io.mjs`.
+* **Import: near-duplicate choice** (2027-01-02, owner 11:46 "ha aapki vaja sahi he is se duplicate item nai banegi sahi he esa yello
+  nisan or option aayega toh vo kar sakte ho aap kam"): in the import preview (`ItemSheetImportWizard`, `ItemSheetIO.jsx`) a row whose
+  nickname is not in the ERP but loosely matches an existing item's nickname (same letters ignoring case, spaces, punctuation — "ss
+  bolt-10" ~ "SS Bolt 10"; "Wire 2.5" ≠ "Wire 25"), or matches the name of an item that has no nickname yet, gets a **yellow mark**
+  "Looks like existing item <name (code)> — add to it?" and a two-option choice on the row: **Add to existing item** (pre-selected) /
+  **Create new item**. Add = the normal update of that item (only mapped non-empty cells that differ; the ERP's nickname spelling is kept
+  when the item already has one, written when it has none); Create new = a new item with the typed nickname, **disabled with the reason**
+  when that exact normalised nickname is taken (e.g. by an archived item). Bulk **Add all to existing** / **Create all new** above the
+  list. Two file rows onto one item → the second needs fixing (choose Create new or skip). Rules: `itemSheetIO.js` `buildImportPlan`
+  (`nearChoice`, `row.near`), `bulkNearChoice`, `nearDuplicateLabel`. Apply stays all-or-nothing with the 24-hour undo; no migration (the
+  chosen item goes through the existing update-by-`item_id` path of `item_import_commit`). A same-name item that already has a different
+  nickname keeps the old yellow warning + **Mark as same**. Trial only (the Live build keeps the sheet held, `isLiveSheetHold`). Tests:
+  `tests/itemSheetIO.test.mjs` (near-duplicate choice ×3), `tests/e2e/item-sheet-io.mjs` round (9).
 * **ONE Export + ONE Import in the Item Master header** (2027-01-01, owner 18:08 "complicated lag raha he thoda", 18:11 "2 imprt ke
   button or 2 export ke kam hi nai he na ek import or ek export vese hi hona chahie na"): the header shows exactly one **Export** and one
   **Import** (`InventoryPage.jsx`), same gates as before. **Export** (`itemMasterTransferAllowed`): Super Admin / Admin open the Export
