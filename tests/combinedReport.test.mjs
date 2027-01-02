@@ -140,7 +140,9 @@ test("combined report: entry point in the Machine Tracker report viewers, as pur
   const rare = read("src/modules/machine-tracker/MtRareSheets.jsx");
   assert.match(rare, /import \{ JoinedReportButton \} from "\.\.\/reports\/index\.js";/);
   assert.equal((rare.match(/<JoinedReportButton /g) || []).length, 2);
-  assert.match(read("src/modules/reports/index.js"), /export \{ JoinedReportButton \} from "\.\/JoinedReportButton\.jsx";/);
+  // 2027-01-02: the button itself loads on demand through joinedReportButtonLazy.jsx (shared report chunk budget)
+  assert.match(read("src/modules/reports/index.js"), /export \{ JoinedReportButton \} from "\.\/joinedReportButtonLazy\.jsx";/);
+  assert.match(read("src/modules/reports/joinedReportButtonLazy.jsx"), /lazy\(\(\) => importWithReload\(\(\) => import\("\.\/JoinedReportButton\.jsx"\)\)/);
   // the report code is not in the button: it loads on demand
   assert.match(read("src/modules/reports/JoinedReportButton.jsx"), /lazy\(\(\) => importWithReload\(\(\) => import\("\.\/CombinedMachineReport\.jsx"\)\)/);
 });
