@@ -66,10 +66,6 @@ import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
 import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inventoryData, vendors } from "./demoData.js";
 import { navItems } from "./layout/navItems.js";
 import { initialOpenPage, readOpenPage, rememberedFor, rememberedForOtherUser, writeOpenPage } from "./openPageMemory.js";   // 2026-12-31 (bug hunt F)
-// perf/login-fast-0102 (owner 2027-01-01 19:35, slow login): table reads start with the JWT, first page code warms on Sign In.
-// Early-read cache + landing-page guess: their own tiny chunk (App chunk size budget). Chunk failed → null → as before.
-// (A failed chunk load stays failed for this page load: everything then works exactly as before, only without the warm-up.)
-// (loginWarm: the import is at the very end of this file, see there.)
 import { workDeptView, workDeptMemory } from "./workDepartment.js";   // 2027-01-01 (owner 12:15): multi-department worker
 import { sameId as sameWorkUser } from "../utils/sameId.js";   // review-council #769: compare user ids safely
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
@@ -174,20 +170,6 @@ function BellFallback({ notifications, dismissed, onClose }) {
 }
 
 const NAV_PAGE_IDS = navItems.map((n) => n.id);   // 2026-12-31 (bug hunt F): the pages openPageMemory may reopen
-
-// perf/login-fast-0102 — the 16 tables every page needs, in ONE parallel read (the same list and order the
-// hydration effect below always used). Started as soon as AuthContext has a JWT (sessionTokenReady), i.e. beside
-// the profile + roles check instead of after it (one Sydney round-trip less on Sign In and on app reopen).
-// The result is used only for the user AuthContext accepts (takeEarlyHydration(currentUser.id)).
-const hydrateAllTables = () => Promise.all([
-  loadSettings(), listVendors(), fetchItems(), fetchBOMs(),
-  fetchPOs(), fetchInward(), fetchOutward(),
-  fetchPending(), fetchFollowUps(), fetchMachines(),
-  fetchHandovers(),
-  // Phase B — each tolerates a missing migration (store returns [])
-  fetchTemplates(), fetchResponses(), fetchPendingItems(),
-  fetchAllAttachments(), fetchRatings(),
-]);
 export default function App() {
   const { currentUser: authUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode, sessionReconnecting } = useAuth();
   // Owner 2027-01-01 12:15 / 12:18 (multi-department worker): a Department worker with 2+ departments picks ONE in
@@ -864,8 +846,15 @@ export default function App() {
     let cancelled = false;
     (async () => {
       console.info("[App] hydrating Supabase state for user", currentUser.id);
-      // perf/login-fast-0102 — reuse the read started with the JWT (same user, fresh), else read now as before.
-      const [s, v, i, b, p, inw, out, pend, fu, mac, ho, ct, cr, phi, atts, rt] = await loginWarm.then((m) => m ? m.readTables(currentUser.id) : hydrateAllTables());
+      const [s, v, i, b, p, inw, out, pend, fu, mac, ho, ct, cr, phi, atts, rt] = await Promise.all([
+        loadSettings(), listVendors(), fetchItems(), fetchBOMs(),
+        fetchPOs(), fetchInward(), fetchOutward(),
+        fetchPending(), fetchFollowUps(), fetchMachines(),
+        fetchHandovers(),
+        // Phase B — each tolerates a missing migration (store returns [])
+        fetchTemplates(), fetchResponses(), fetchPendingItems(),
+        fetchAllAttachments(), fetchRatings(),
+      ]);
       if (cancelled) return;
       if (s) setSettings((prev) => {
         // Hydration-safety: if the remote settings row is missing companies but the
@@ -2109,8 +2098,3 @@ export default function App() {
     </MobileNavContext.Provider>
   );
 }
-
-// perf/login-fast-0102 — loginWarm.js, loaded once when this chunk runs (so the JWT listener is in place for Sign In
-// AND app reopen); never rejects. Last in the file on purpose: its preload entry then goes last in the chunk's
-// dependency list and the rest of the App chunk stays byte-identical (App chunk size budget).
-const loginWarm = import("./loginWarm.js").then((m) => (m.startLoginWarm(hydrateAllTables, prefetchPage, NAV_PAGE_IDS), m), () => null);

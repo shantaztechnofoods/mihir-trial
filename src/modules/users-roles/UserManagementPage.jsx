@@ -55,9 +55,7 @@ const EMPTY_FORM = { kind: GUIDED_KIND, job: "", mobile: "", fullName: "", usern
 const isStaffForm = (f) => f.kind === "department" || (f.kind === GUIDED_KIND && f.role === DEPARTMENT_STAFF_ROLE);
 
 export default function UserManagementPage({ canDo }) {
-  const { currentUser, users, setUsers, roles, usersReady } = useAuth();
-  // perf/login-fast-0102 — right after Sign In the list may still be on its way: say so, not "No users found".
-  const usersLoading = usersReady === false && users.length === 0;
+  const { currentUser, users, setUsers, roles } = useAuth();
   const [showModal, setShowModal]   = useState(false);
   const [editUser,  setEditUser]    = useState(null);
   const [form,      setForm]        = useState(EMPTY_FORM);
@@ -700,8 +698,8 @@ export default function UserManagementPage({ canDo }) {
                 <tr className="um-empty"><td colSpan={5}>
                   <div className="um-empty-box">
                     <Users size={28} aria-hidden="true" />
-                    <b>{filtersOn ? "No logins match" : usersLoading ? "Loading logins…" : "No users found"}</b>
-                    <span>{filtersOn ? "Try another word, or show every login." : usersLoading ? "One moment." : "Press Add User to make the first login."}</span>
+                    <b>{filtersOn ? "No logins match" : "No users found"}</b>
+                    <span>{filtersOn ? "Try another word, or show every login." : "Press Add User to make the first login."}</span>
                     {filtersOn && <button type="button" className="um-btn um-btn-ghost" onClick={clearFilters}>Show all logins</button>}
                   </div>
                 </td></tr>

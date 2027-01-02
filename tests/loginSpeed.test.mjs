@@ -32,13 +32,9 @@ test("Sign In starts the app chunk in parallel with the auth call; the intro pre
   assert.match(read("src/app/loadApp.js"), /l\.rel = "modulepreload"/);
 });
 
-test("login: profile + roles load in ONE parallel round-trip (users in the background); SIGNED_IN during login() does not reload them", () => {
-  // fix/phone-session: the same single round-trip, time-boxed by withTimeout(…, AUTH_TIMEOUT_MS).
-  // perf/login-fast-0102: the full user list is no longer awaited (tests/loginFast0102.test.mjs measures it);
-  // profile + roles are still ONE parallel read (src/auth/loginPipeline.js loadAccountCritical) and still awaited.
-  assert.match(auth, /loadAccountCritical\(\{ uid: data\.user\.id, fetchProfile: \(\) => fetchUserById\(data\.user\.id\), fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers \}\)/);
-  assert.match(auth, /\[profile, rolesMap\] = await withTimeout\(account\.critical, AUTH_TIMEOUT_MS\)/);
-  assert.match(read("src/auth/loginPipeline.js"), /const critical = Promise\.resolve\(\)\.then\(\(\) => Promise\.all\(\[fetchProfile\(uid\), fetchRoles\(\)\]\)\);/);
+test("login: profile, roles and users load in ONE parallel round-trip; SIGNED_IN during login() does not reload them", () => {
+  // fix/phone-session: the same single round-trip, now time-boxed by withTimeout(…, AUTH_TIMEOUT_MS).
+  assert.match(auth, /await withTimeout\(Promise\.all\(\[fetchUserById\(data\.user\.id\), fetchAllRoles\(\), fetchAllUsers\(\)\]\), AUTH_TIMEOUT_MS\)/);
   assert.doesNotMatch(auth, /const profile = await fetchUserById/);
   assert.match(auth, /if \(event === "SIGNED_IN" && loginBusy\.current > 0\) return;/);
   assert.match(auth, /loginBusy\.current \+= 1;/);
