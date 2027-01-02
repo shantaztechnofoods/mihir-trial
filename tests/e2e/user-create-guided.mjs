@@ -43,6 +43,13 @@ for (const [w, h, phone] of [[1366, 900, false], [390, 844, true]]) {
   const cards = await f.locator("[data-job]").evaluateAll((els) => els.map((e) => e.getAttribute("data-job")));
   ok(`${tag}: job cards Department worker, head, Store, Purchase, Production Head, Admin (Super Admin)`, cards.join(",") === "worker,head,store,purchase,prodhead,admin,role:qc_inspector", cards.join(","));
   ok(`${tag}: password rules hidden before typing`, await f.locator("[data-password-rules]").count() === 0);
+  // 2027-01-02 (CI flake "43.34 / 43.99", owner 12:01): the dialog opens with a short scale-in (v2-pop), and a box
+  // measured during it is ~1.5% short. Measure once every finite animation on the form or its dialog has finished.
+  await f.first().evaluate((el) => Promise.race([
+    Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.target instanceof Element && (a.effect.target.contains(el) || el.contains(a.effect.target))
+      && a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]));
   const tabH = await f.locator(".um-tab").first().boundingBox(), genH = await f.getByRole("button", { name: "Generate strong password" }).boundingBox();
   ok(`${tag}: tabs and Generate strong password are >= 44 px tall`, tabH.height >= 43.5 && genH.height >= 43.5, `${tabH.height} / ${genH.height}`);
   const minFont = await f.evaluate((el) => Math.min(...[...el.querySelectorAll("*")].filter((n) => n.childNodes.length && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && n.offsetParent).map((n) => parseFloat(getComputedStyle(n).fontSize))));
