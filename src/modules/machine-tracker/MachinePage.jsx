@@ -2301,7 +2301,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             </div>)}
                             <DispatchButton machine={m} api={dispatchApi} />
                           </Card>
-                        ))}
+                        )).reduce(joinedCardReducer(inReady), []).map(joinedCardElement({ bomDefs, photo3d: true }))}{/* 2027-01-02 (owner 10:57, "in Ready too"): a joined set is ONE card in the Ready login's list too; each member keeps its Dispatch */}
                       </div>
                     </Section>
                   </div>
@@ -2379,7 +2379,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {m && <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={openJobsOf(m)} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />}{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
-                    }).reduce(joinedCardReducer(joinedAcceptList(toAccept, machineOf)), []).map(joinedCardElement({ bomDefs }))}{/* 2027-01-01 (owner 13:13): a joined set is ONE card in To accept; each member keeps its own Accept */}
+                    }).reduce(joinedCardReducer(joinedAcceptList(toAccept, machineOf)), []).map(joinedCardElement({ bomDefs, photo3d: true }))}{/* 2027-01-02 (owner 10:57): photos side by side at the top */}{/* 2027-01-01 (owner 13:13): a joined set is ONE card in To accept; each member keeps its own Accept */}
                   </div>
                 </Section>
               )}
@@ -2470,7 +2470,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={jobs} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
-                    }} />).reduce(joinedCardReducer(myWorking), []).map(joinedCardElement({ bomDefs, canFinish, onFinishReady: openFinishModal }))}{/* 2026-12-31 (owner 16:56): a joined set is ONE card for the Trial login too */}
+                    }} />).reduce(joinedCardReducer(myWorking), []).map(joinedCardElement({ bomDefs, canFinish, onFinishReady: openFinishModal, photo3d: true, ringOf: deptTimerOf }))}{/* 2027-01-02 (owner 10:57): photos side by side at the top, each with its time ring */}{/* 2026-12-31 (owner 16:56): a joined set is ONE card for the Trial login too */}
                   </div>
                 </Section>
               )}
@@ -5149,7 +5149,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           busy={transferBusy}
           initialCert={certModalSeed(trialCertModal, trialGroupMembers(machineLog, trialCertModal.machine))}   /* 2026-12-24 (owner ~15:40): Finish → Ready opens the saved certificate (mtBugsA1224.js) */
           editOnly={!!trialCertModal.editOnly}
-          company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog}
+          company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog} bomDefs={bomDefs}
           onClose={() => !transferBusy && setTrialCertModal(null)}
           onSubmit={trialCertModal.editOnly ? saveTrialCertificate : submitTrialCertificate} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} onSkipTrialVideo={onSkipTrialVideo}
           canUploadVideo={canFinishTransfer(canDo)}

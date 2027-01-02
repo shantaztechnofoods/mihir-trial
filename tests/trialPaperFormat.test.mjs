@@ -20,6 +20,7 @@ mock.module(new URL("../src/supabase/client.js", import.meta.url).href, {
 const P = await import("../src/utils/trialPaperFormat.js");
 const T = await import("../src/utils/trialTemplate.js");
 const { createBomTrialTemplateHandlers } = await import("../src/modules/bom/trialTemplateHandlers.js");
+const { certModalSeed } = await import("../src/modules/machine-tracker/mtBugsA1224.js");
 
 const J = await loadJsx({
   Sheet: "src/modules/trial-certificate/TrialCertificateSheet.jsx",
@@ -27,6 +28,7 @@ const J = await loadJsx({
   Modal: "src/modules/trial-certificate/TrialCertificateModal.jsx",
   Bom: "src/modules/bom/BomPaperFormat.jsx",
   Step: "src/modules/bom/BomTrialReport.jsx",
+  Rpt: "src/modules/reports/reportFormat.js",
 });
 
 test("seed = the staff's paper sheet (M-20 SZKM20102608 9): header, Khakhra 4×3, cylinder timing 9×2 in 3 speed sets, Bhakhri 4×1 and 3×2", () => {
@@ -223,4 +225,52 @@ test("BOM editor renders: state pill, edit / standard / copy / undo / cancel / s
   // the Trial report tab still has today's builder, and the pill ignores the paper format
   const step = J.render(J.Step.BomTrialReportStep, { bomKey: "M-20", bom: { trialTemplate: { ...tpl, paper: P.pfKhakhraPreset() } }, bomDefs: {}, canEdit: true, onSave() {} });
   assert.ok(step.includes("Full standard form") && step.includes("Save trial report"));
+});
+
+test("review B1: an EXISTING standard certificate never turns into an empty paper form (correction AND Finish → Ready send, own or joined partner's)", () => {
+  const old = { trialDate: "2026-12-20", khakhraMode: { speed1: { mainFrq: "35" } }, trialByName: "Old" };
+  // correction (editOnly) and the send path (editOnly = false, machine-tracker finishCertSeed) both keep the old form
+  assert.equal(P.pfFormatForFill({ bomKey: "M-20", bomDef: {}, initialCert: old, editOnly: true }), null);
+  assert.equal(P.pfFormatForFill({ bomKey: "M-20", bomDef: {}, initialCert: old }), null);
+  const m20 = { id: 1, bomKey: "M-20", trialCertificate: old };
+  const seed = certModalSeed({ machine: m20, editOnly: false }, null);
+  assert.equal(seed, old, "Finish → Ready passes the saved certificate");
+  assert.equal(P.pfFormatForFill({ bomKey: "M-20", bomDef: {}, initialCert: seed }), null, "send path keeps the standard form");
+  // a joined machine without its own certificate carries the partner's standard one → standard form too
+  const r20 = { id: 2, bomKey: "R-20" };
+  const carried = certModalSeed({ machine: r20, editOnly: false }, [m20, r20]);
+  assert.equal(carried, old);
+  assert.equal(P.pfFormatForFill({ bomKey: "R-20", bomDef: {}, members: [m20, r20], bomDefs: { "M-20": {}, "R-20": {} }, initialCert: carried }), null);
+  // brand-new fill (no certificate anywhere) → paper format
+  assert.ok(P.pfFormatForFill({ bomKey: "M-20", bomDef: {}, initialCert: certModalSeed({ machine: { id: 3, bomKey: "M-20" }, editOnly: false }, null) }));
+  // a certificate already in the paper format keeps it (joined set fills once)
+  const paper = P.pfCertWithFormat({ trialDate: "2027-01-02" }, P.pfKhakhraPreset());
+  assert.ok(P.pfFormatForFill({ bomKey: "R-20", bomDef: {}, initialCert: paper }));
+});
+
+test("review M3: a BOM whose definition is not loaded = no format (never the Khakhra seed when the admin may have turned it off)", () => {
+  assert.equal(P.pfFormatForFill({ bomKey: "M-20", bomDef: null }), null, "own definition missing");
+  assert.equal(P.pfFormatForFill({ bomKey: "D-1", bomDef: {}, members: [{ bomKey: "D-1" }, { bomKey: "R-20" }], bomDefs: {} }), null, "partner definition missing");
+  assert.ok(P.pfFormatForFill({ bomKey: "D-1", bomDef: {}, members: [{ bomKey: "D-1" }, { bomKey: "R-20" }], bomDefs: { "R-20": {} } }), "partner loaded → its seed");
+  const off = { trialTemplate: { sections: [], paper: { off: true } } };
+  assert.equal(P.pfFormatForFill({ bomKey: "D-1", bomDef: {}, members: [{ bomKey: "D-1" }, { bomKey: "R-20" }], bomDefs: { "R-20": off } }), null, "partner turned off");
+});
+
+test("review M2: the customer report does not warn 'no check point results' for a paper-format certificate", () => {
+  const warn = (cert) => J.Rpt.rptCustomerReview({ machine: { id: 1, status: "completed", trialCertificate: cert } }).some((x) => /no check point results/.test(x));
+  assert.equal(warn(P.pfCertWithFormat({ trialDate: "2027-01-02" }, P.pfKhakhraPreset())), false);
+  assert.equal(warn({ trialDate: "2027-01-02", checkPoints: {} }), true, "standard certificate still warned");
+});
+
+test("review lows: JSON clone, SRM BOM shows no editor, zero sections cannot be saved", () => {
+  const f = P.pfKhakhraPreset();
+  const c = P.pfClone(f);
+  assert.deepEqual(c, f); assert.notEqual(c, f);
+  const tpl = T.normalizeTrialTemplate(T.defaultTrialTemplate());
+  const srm = J.render(J.Bom.BomPaperFormat, { p: { bomKey: "M-20", tpl, setTpl() {}, save() {}, isSrm: true } });
+  assert.ok(srm.includes('data-bpf-state="srm"') && srm.includes("SRM certificate form") && !srm.includes("Edit format"));
+  let empty = P.pfKhakhraPreset();
+  for (const s of empty.sections.slice()) empty = P.pfRemoveSection(empty, s.id);
+  const h = J.render(J.Bom.BomPaperFormat, { p: { bomKey: "D-1", tpl: { ...tpl, paper: empty }, setTpl() {}, save() {}, dirty: true } });
+  assert.ok(h.includes("data-bpf-no-sections") && /disabled=""[^>]*data-bpf-save=""/.test(h), "save disabled with 0 sections");
 });

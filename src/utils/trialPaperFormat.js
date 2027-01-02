@@ -160,20 +160,24 @@ export function pfCertFormat(cert) {
  * - SRM: never.
  * - A certificate that already has a paper format (a correction, or the joined set's certificate)
  *   keeps its own snapshot — fill ONCE, every member uses it.
- * - A correction of an old certificate without one stays on its old form.
- * - New fill: the machine's BOM format, else the first joined member's BOM format (M-20 + R-20).
+ * - ANY existing certificate without one (a correction, OR Finish → Ready re-opening a certificate saved earlier —
+ *   machine-tracker/mtBugsA1224.js finishCertSeed, also a joined partner's carried one) stays on its own form, so
+ *   old readings never vanish (review B1, 2027-01-02).
+ * - New fill (no certificate yet): the machine's BOM format, else the first joined member's BOM format (M-20 + R-20).
+ *   A BOM whose definition is not loaded counts as "no format" (never falls back to the Khakhra seed — review M3).
  */
 export function pfFormatForFill({ bomKey = "", bomDef = null, members = null, bomDefs = null, initialCert = null, editOnly = false, isSrm = false } = {}) {
   if (isSrm) return null;
   const snap = pfCertFormat(initialCert);
   if (snap) return snap;
-  if (editOnly && initialCert) return null;
-  const own = pfOfBom(bomKey, bomDef);
+  if (initialCert) return null;   // editOnly or not: an existing certificate keeps its own form
+  void editOnly;
+  const own = bomDef ? pfOfBom(bomKey, bomDef) : null;
   if (own) return own;
   const defs = bomDefs || {};
   for (const m of Array.isArray(members) ? members : []) {
-    if (!m || !m.bomKey || m.bomKey === bomKey) continue;
-    const f = pfOfBom(m.bomKey, defs[m.bomKey] || null);
+    if (!m || !m.bomKey || m.bomKey === bomKey || !defs[m.bomKey]) continue;
+    const f = pfOfBom(m.bomKey, defs[m.bomKey]);
     if (f) return f;
   }
   return null;
@@ -242,7 +246,9 @@ export function pfGroupSpans(sec) {
 export const pfHasGroups = (sec) => !!(sec && (sec.groupHead || sec.rows.some((r) => r.group)));
 
 // ── Editing (BOM → Trial report → Paper format). Every helper returns a NEW, normalized format. ──
-const edit = (fmt, fn) => pfNormalize(fn(pfIsFormat(fmt) ? structuredClone(fmt) : pfBlank()));
+/** Deep copy that works on every phone browser (no structuredClone). */
+export function pfClone(x) { try { return JSON.parse(JSON.stringify(x)); } catch { return x; } }
+const edit = (fmt, fn) => pfNormalize(fn(pfIsFormat(fmt) ? pfClone(fmt) : pfBlank()));
 const secEdit = (fmt, secId, fn) => edit(fmt, (f) => ({ ...f, sections: f.sections.map((s) => (sameId(s.id, secId) ? fn(s) : s)) }));
 const move = (list, i, dir) => { const j = i + (dir < 0 ? -1 : 1); if (i < 0 || j < 0 || j >= list.length) return list; const a = list.slice(); [a[i], a[j]] = [a[j], a[i]]; return a; };
 

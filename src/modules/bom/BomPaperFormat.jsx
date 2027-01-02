@@ -11,7 +11,7 @@ import React, { useEffect, useState } from "react";
 import {
   PF_AUTO, PF_CELL_TYPES, PF_MAX, PF_SEED_KEYS, pfAddCol, pfAddHeader, pfAddRow, pfAddSection, pfBlank, pfBomState, pfGroupSpans,
   pfHasGroups, pfKhakhraPreset, pfMoveHeader, pfMoveRow, pfMoveSection, pfOfBom, pfRemoveCol, pfRemoveHeader, pfRemoveRow,
-  pfRemoveSection, pfSetCol, pfSetHeader, pfSetRow, pfSetSection, pfSetTitle, pfSummary, pfCopySources, pfSame,
+  pfRemoveSection, pfSetCol, pfSetHeader, pfSetRow, pfSetSection, pfSetTitle, pfSummary, pfCopySources, pfSame, pfClone,
 } from "../../utils/trialPaperFormat.js";
 
 const CSS = `
@@ -50,6 +50,8 @@ const CSS = `
 .bpf-two{display:grid;grid-template-columns:1fr 1fr 150px;gap:8px;margin-top:8px}
 .bpf-sec-foot{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(17,24,39,.12)}
 .bpf-ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(185,28,28,.06);color:#991b1b;font-size:13px;font-weight:700}
+.bpf-float{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:96;width:min(92vw,460px);background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(15,23,42,.35)}
+.bpf-float .bpf-ask{margin:0}
 .bpf-msg{font-size:12px;border-radius:10px;padding:8px 12px;margin-top:8px}
 .bpf-pv{border:1px solid rgba(17,24,39,.14);border-radius:12px;overflow:hidden;background:#fff}
 .bpf-pv-bar{padding:8px 12px;background:#0f172a;color:#fff;font-size:12px;font-weight:700}
@@ -161,7 +163,7 @@ function AskRemove({ what, onYes, onNo }) {
   );
 }
 
-function SectionEditor({ s, i, n, fmt, set }) {
+function SectionEditor({ s, i, n, fmt, set, ask: askDo }) {
   const [ask, setAsk] = useState(false);
   const full = s.rows.length >= PF_MAX.rows;
   return (
@@ -182,7 +184,7 @@ function SectionEditor({ s, i, n, fmt, set }) {
         {s.cols.map((c) => (
           <span key={c.id} className="bpf-col" data-bpf-col={c.id}>
             <input className="bpf-in" value={c.label} maxLength={40} aria-label="Column name" onChange={(e) => set(pfSetCol(fmt, s.id, c.id, e.target.value))} />
-            <button type="button" className="bpf-ico" data-red="" aria-label={`Remove column ${c.label}`} title="Remove column" disabled={s.cols.length <= 1} onClick={() => set(pfRemoveCol(fmt, s.id, c.id))}>✕</button>
+            <button type="button" className="bpf-ico" data-red="" aria-label={`Remove column ${c.label}`} title="Remove column" disabled={s.cols.length <= 1} onClick={() => askDo(`column ${c.label || ""}`.trim(), () => set(pfRemoveCol(fmt, s.id, c.id)))}>✕</button>
           </span>
         ))}
         <button type="button" className="bpf-btn" disabled={s.cols.length >= PF_MAX.cols} onClick={() => set(pfAddCol(fmt, s.id))} data-bpf-add-col="">+ Column</button>
@@ -194,7 +196,7 @@ function SectionEditor({ s, i, n, fmt, set }) {
           <input className="bpf-in" value={r.label} maxLength={80} aria-label="Row name" onChange={(e) => set(pfSetRow(fmt, s.id, r.id, { label: e.target.value }))} data-bpf-row-name="" />
           <button type="button" className="bpf-ico" aria-label={`Move ${r.label} up`} disabled={j === 0} onClick={() => set(pfMoveRow(fmt, s.id, r.id, -1))}>↑</button>
           <button type="button" className="bpf-ico" aria-label={`Move ${r.label} down`} disabled={j === s.rows.length - 1} onClick={() => set(pfMoveRow(fmt, s.id, r.id, 1))}>↓</button>
-          <button type="button" className="bpf-ico" data-red="" aria-label={`Remove row ${r.label}`} onClick={() => set(pfRemoveRow(fmt, s.id, r.id))}>✕</button>
+          <button type="button" className="bpf-ico" data-red="" aria-label={`Remove row ${r.label}`} onClick={() => askDo(`row ${r.group ? `${r.group} ` : ""}${r.label || ""}`.trim(), () => set(pfRemoveRow(fmt, s.id, r.id)))} data-bpf-remove-row="">✕</button>
         </div>
       ))}
       <div className="bpf-sec-foot">
@@ -214,7 +216,7 @@ function SectionEditor({ s, i, n, fmt, set }) {
  *       setTpl (the parent's editor setter — marks it unsaved), save (the parent's "Save trial report"), busy, dirty, msg }.
  */
 export function BomPaperFormat({ p }) {
-  const { bomKey, tpl, stored, bomDefs = {}, setTpl, save: onSave, busy = false, dirty = false, msg = null } = p;
+  const { bomKey, tpl, stored, bomDefs = {}, setTpl, save: onSave, busy = false, dirty = false, msg = null, isSrm = false } = p;
   const storedPaper = stored ? stored.paper : undefined;
   // a new paper value into the template being edited (undefined / null = no paper key: normalizeTrialTemplate drops it)
   const setPaper = (v) => setTpl((t) => ({ ...t, paper: v == null ? undefined : v }));
@@ -224,7 +226,11 @@ export function BomPaperFormat({ p }) {
   const [open, setOpen] = useState(false);
   const [askOff, setAskOff] = useState(false);
   const [copyFrom, setCopyFrom] = useState("");
-  const [full, setFull] = useState(false);   // owner 12:30: Preview = the real certificate, before saving
+                <button type="button" className="bpf-btn" onClick={() => setFull(true)}>👁 Preview</button>
+  // review L3: removing a row / column / header field asks first, naming it (floating, so it shows wherever the ✕ was).
+  const [pending, setPending] = useState(null);
+  const askRemove = (what, fn) => setPending({ what, fn });
+  const noSections = !!fmt && fmt.sections.length === 0;   // review L4: a format needs at least one section to be saved
   // Owner 11:41: undo / cancel before save. Every change keeps the previous value; Undo steps back one change,
   // "Cancel changes" goes back to what is saved. Nothing is saved until "Save paper format".
   const [history, setHistory] = useState([]);
@@ -234,7 +240,9 @@ export function BomPaperFormat({ p }) {
   const undo = () => { if (!history.length) return; const prev = history[history.length - 1]; setHistory((h) => h.slice(0, -1)); setPaper(prev); };
   const cancel = () => { setHistory([]); setPaper(storedPaper); };
   const sources = pfCopySources(bomDefs, bomKey);
-  const copy = () => { const src = sources.find((x) => x.key === copyFrom); if (src) { set(structuredClone(src.fmt)); setOpen(true); setCopyFrom(""); } };
+  const copy = () => { const src = sources.find((x) => x.key === copyFrom); if (src) { set(pfClone(src.fmt)); setOpen(true); setCopyFrom(""); } };
+  // review L2: an SRM BOM keeps the SRM certificate form — no paper format editor.
+  if (isSrm) return <section className="bpf" data-bpf="" data-bpf-state="srm"><style>{CSS}</style><div className="bpf-head"><h4>Paper certificate format</h4><span className="bpf-pill">OFF · SRM form</span></div><div className="bpf-body"><p className="bpf-note">This BOM uses the SRM certificate form. Switch the form to Standard to use a paper format.</p></div></section>;
   return (
     <section className="bpf" data-bpf="" data-bpf-state={state}>
       <style>{CSS}</style>
@@ -258,7 +266,7 @@ export function BomPaperFormat({ p }) {
             <button type="button" className="bpf-btn" data-blue="" onClick={() => { set(pfKhakhraPreset()); setOpen(true); }} data-bpf-use-khakhra="">Use Khakhra paper format</button>
             <button type="button" className="bpf-btn" onClick={() => { set(pfBlank()); setOpen(true); }} data-bpf-blank="">Start a blank format</button>
           </>)}
-          <button type="button" className="bpf-btn" data-green="" disabled={busy || !dirty} onClick={onSave} data-bpf-save="">{busy ? "Saving…" : "Save paper format"}</button>
+          <button type="button" className="bpf-btn" data-green="" disabled={busy || !dirty || noSections} onClick={onSave} data-bpf-save="">{busy ? "Saving…" : "Save paper format"}</button>
           <button type="button" className="bpf-btn" disabled={busy || !history.length} onClick={undo} data-bpf-undo="">↶ Undo</button>
           <button type="button" className="bpf-btn" disabled={busy || !changed} onClick={cancel} data-bpf-cancel="">Cancel changes</button>
         </div>
@@ -271,6 +279,8 @@ export function BomPaperFormat({ p }) {
             <button type="button" className="bpf-btn" disabled={!copyFrom || busy} onClick={copy} data-bpf-copy-btn="">Copy</button>
           </div>
         )}
+        {pending && <div className="bpf-float"><AskRemove what={pending.what} onNo={() => setPending(null)} onYes={() => { const f = pending.fn; setPending(null); f(); }} /></div>}
+        {noSections && <div className="bpf-msg" role="status" style={{ background: "rgba(185,28,28,.08)", color: "#b91c1c" }} data-bpf-no-sections="">Add at least one section before saving (or tap Use standard certificate).</div>}
         {askOff && <AskRemove what={`paper format of ${bomKey}`} onNo={() => setAskOff(false)} onYes={() => { setAskOff(false); setOpen(false); set({ off: true }); }} />}
         {msg && <div className="bpf-msg" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
         {fmt && full && <FullPreview fmt={fmt} bomKey={bomKey} bomLabel={(bomDefs[bomKey] || {}).label} onClose={() => setFull(false)} />}
@@ -292,21 +302,21 @@ export function BomPaperFormat({ p }) {
                     </select>
                     <button type="button" className="bpf-ico" aria-label={`Move ${h.label} up`} disabled={j === 0} onClick={() => set(pfMoveHeader(fmt, h.id, -1))}>↑</button>
                     <button type="button" className="bpf-ico" aria-label={`Move ${h.label} down`} disabled={j === fmt.header.length - 1} onClick={() => set(pfMoveHeader(fmt, h.id, 1))}>↓</button>
-                    <button type="button" className="bpf-ico" data-red="" aria-label={`Remove ${h.label}`} onClick={() => set(pfRemoveHeader(fmt, h.id))}>✕</button>
+                    <button type="button" className="bpf-ico" data-red="" aria-label={`Remove ${h.label}`} onClick={() => askRemove(`header field ${h.label || ""}`.trim(), () => set(pfRemoveHeader(fmt, h.id)))}>✕</button>
                   </div>
                 ))}
                 <div className="bpf-acts" style={{ marginTop: 8, marginBottom: 0 }}>
                   <button type="button" className="bpf-btn" disabled={fmt.header.length >= PF_MAX.header} onClick={() => set(pfAddHeader(fmt))} data-bpf-add-head="">+ Header field</button>
                 </div>
               </div>
-              {fmt.sections.map((s, i) => <SectionEditor key={s.id} s={s} i={i} n={fmt.sections.length} fmt={fmt} set={set} />)}
+              {fmt.sections.map((s, i) => <SectionEditor key={s.id} s={s} i={i} n={fmt.sections.length} fmt={fmt} set={set} ask={askRemove} />)}
               <div className="bpf-acts" style={{ marginTop: 10 }}>
                 <button type="button" className="bpf-btn" data-blue="" disabled={fmt.sections.length >= PF_MAX.sections} onClick={() => set(pfAddSection(fmt, "table"))} data-bpf-add-table="">+ Table section (Speed 1–3)</button>
                 <button type="button" className="bpf-btn" disabled={fmt.sections.length >= PF_MAX.sections} onClick={() => set(pfAddSection(fmt, "single"))} data-bpf-add-single="">+ Single-value section</button>
               </div>
               <div className="bpf-acts">
                 <button type="button" className="bpf-btn" onClick={() => setFull(true)}>👁 Preview</button>
-                <button type="button" className="bpf-btn" data-green="" disabled={busy || !dirty} onClick={onSave} data-bpf-save2="">{busy ? "Saving…" : "Save paper format"}</button>
+                <button type="button" className="bpf-btn" data-green="" disabled={busy || !dirty || noSections} onClick={onSave} data-bpf-save2="">{busy ? "Saving…" : "Save paper format"}</button>
                 <button type="button" className="bpf-btn" disabled={busy || !history.length} onClick={undo}>↶ Undo</button>
                 <button type="button" className="bpf-btn" disabled={busy || !changed} onClick={cancel}>Cancel changes</button>
               </div>

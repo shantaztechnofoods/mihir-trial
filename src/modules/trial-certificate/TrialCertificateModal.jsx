@@ -21,9 +21,7 @@ import { pfCertWithFormat, pfFill, pfFormatForFill, pfStripPaperBom } from "../.
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
 const NoBanner = () => null;
-// 2027-01-02: a joined machine's BOM format — the BOM list this browser already keeps (bomsStore cache, read only).
-const pfCachedBomDefs = () => { try { return JSON.parse(localStorage.getItem("erp_bomdefs") || "{}") || {}; } catch { return {}; } };
-export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null, canUploadVideo = null }) {   // canUploadVideo: 2026-12-21 (owner 15:09) Replace video — the upload gate (canFinishTransfer)
+export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null, canUploadVideo = null, bomDefs = null }) {   // bomDefs: 2027-01-02 (owner 11:32) the app's BOM list — a joined partner's paper format   // canUploadVideo: 2026-12-21 (owner 15:09) Replace video — the upload gate (canFinishTransfer)
   // 2026-12-14 (owner 17:56, approved 17:58) — a NEW Trial → Ready first asks for the trial VIDEO
   // (uploaded to Google Drive); the form opens only after it is saved. A correction (editOnly) shows the
   // saved video with Admin "Replace video". The certificate carries the link (QR code on preview / print).
@@ -52,7 +50,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   // 2026-12-14 (owner 14:07) — the BOM's trial report template (null = today's full form, screens unchanged).
   // 2027-01-02 (owner 11:32) — the paper format (BOM → Trial report → Paper format; M-20 / R-20 seeded). A joined set uses
   // the format of its BOMs and its ONE certificate (a saved certificate keeps its own copy). null = the forms below, unchanged.
-  const [pf] = useState(() => pfFormatForFill({ bomKey: machine.bomKey, bomDef, members: trialGroup, bomDefs: pfCachedBomDefs(), initialCert, editOnly, isSrm }));
+  const [pf] = useState(() => pfFormatForFill({ bomKey: machine.bomKey, bomDef, members: trialGroup, bomDefs, initialCert, editOnly, isSrm }));
   const [tpl] = useState(() => (isSrm || pf ? null : ttTemplateForFill(pfStripPaperBom(bomDef), initialCert, editOnly)));
   const tplOn = !!tpl;
   const tplHide = (key) => (tplOn && !ttSignerOn(tpl, key) ? { display: "none" } : undefined);
