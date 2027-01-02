@@ -24,6 +24,14 @@ const { b, p, errs } = await launch(seed, { width: 1280, height: 800 });
 await p.evaluate(addDelays); await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(600);
 await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
 await loginAdmin(p); await gotoMachineTracker(p);
+// 2027-01-02 (CI flake, owner 12:01): the checks ran the moment Machine Tracker opened; on a busy runner its lazy parts
+// (the delay card, the rack, the Factory line band) were not all drawn yet. Wait for the real signals instead of a
+// fixed sleep: the card is in the DOM and open, and the sections the layout check compares are there. Same checks.
+const seen = (sel, n = 1) => p.waitForFunction(([s, k]) => document.querySelectorAll(s).length >= k, [sel, n], { timeout: 15000 }).catch(() => {});
+await seen("[data-delay-card]"); await seen("[data-delay-period]", 3);
+for (const s of ["#mt-bom-section", "[data-mt-rack-section]", "[data-mt-nav]"]) await seen(s);
+// a period / reason tap re-renders the card: wait for its pressed state instead of 200 ms
+const press = async (sel) => { await p.locator(sel).click(); await p.waitForFunction((q) => document.querySelector(q)?.getAttribute("aria-pressed") === "true", sel, { timeout: 5000 }).catch(() => {}); };
 
 const card = p.locator("[data-delay-card]");
 ok("admin sees the delay card on Machine Tracker", await card.count() === 1);
@@ -47,28 +55,29 @@ const depts = await p.locator("[data-delay-depts]").innerText();
 ok("by department: Electrical 3 · Mechanical 3", /Electrical\s*3/.test(depts) && /Mechanical\s*3/.test(depts) && !/Trial/.test(depts), depts.replace(/\n/g, " "));
 ok("no person names on the card", !/Ramesh|Super Admin/.test(await card.innerText()));
 if (shotDir) await p.screenshot({ path: `${shotDir}/delay-desktop-1280.png`, fullPage: false });
-await p.locator('[data-delay-reason="Other"]').click(); await p.waitForTimeout(200);
+await p.locator('[data-delay-reason="Other"]').click(); await p.locator("[data-delay-texts]").waitFor({ timeout: 5000 }).catch(() => {});
 ok("tap Other shows the typed text", /Crane broken/.test(await p.locator("[data-delay-texts]").innerText()));
 if (shotDir) await card.screenshot({ path: `${shotDir}/delay-desktop-1280-other.png` });
-await p.locator('[data-delay-period="lastMonth"]').click(); await p.waitForTimeout(200);
+await press('[data-delay-period="lastMonth"]');
 ok("Last month: 1 (Parts missing, Trial)", (await p.locator("[data-delay-total]").innerText()).trim() === "1" && await cnt("Parts missing") === 1
   && /Trial\s*1/.test(await p.locator("[data-delay-depts]").innerText()));
-await p.locator('[data-delay-period="year"]').click(); await p.waitForTimeout(200);
+await press('[data-delay-period="year"]');
 const yr = Number((await p.locator("[data-delay-total]").innerText()).trim());
 ok("This year includes both months", yr === 7 || (new Date().getMonth() === 0 && yr === 6), String(yr));
 await p.locator('[data-delay-period="month"]').click();
 
 // Phone 390x844: collapsed by default (fresh preference), still opens.
 await p.evaluate(() => localStorage.removeItem("erp_mt_delay_open"));
-await p.setViewportSize({ width: 390, height: 844 }); await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(800);
+await p.setViewportSize({ width: 390, height: 844 }); await p.reload({ waitUntil: "networkidle" });
+await p.locator("[data-delay-card], [data-nav-more], aside").first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
 await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
 // The sidebar is off-screen at phone width: click its Machine Tracker entry from script.
 if (await p.locator("[data-delay-card]").count() === 0) {
   await p.evaluate(() => [...document.querySelectorAll("button, a")].find((e) => /^Machine Tracker/.test(e.textContent.trim()))?.click());
-  await p.waitForTimeout(1200);
 }
+await seen("[data-delay-card]");
 ok("phone: card collapsed by default", await p.locator("[data-delay-card]").count() === 1 && await p.locator("[data-delay-period]").count() === 0);
-await p.locator("[data-delay-toggle]").click(); await p.waitForTimeout(200);
+await p.locator("[data-delay-toggle]").click(); await seen("[data-delay-period]", 3);
 ok("phone: tap opens it", await p.locator("[data-delay-period]").count() === 3);
 ok("phone: no sideways scroll", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 const bb = await p.locator('[data-delay-period="year"]').boundingBox();
@@ -77,7 +86,7 @@ if (shotDir) { await p.locator("[data-delay-card]").scrollIntoViewIfNeeded(); aw
 
 // Staff (floor login) never sees it.
 const s = await launch(seed); await s.p.evaluate(addDelays); await s.p.reload({ waitUntil: "networkidle" }); await s.p.waitForTimeout(600);
-await login(s.p, "mech", "mech123"); await s.p.waitForTimeout(800);
+await login(s.p, "mech", "mech123"); await s.p.locator("#login-username").waitFor({ state: "detached", timeout: 15000 }).catch(() => {}); await s.p.waitForTimeout(800);
 const onMt = await s.p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).count(); if (onMt) await gotoMachineTracker(s.p);
 ok("staff does not see the delay card", await s.p.locator("[data-delay-card]").count() === 0 && /Machine|Work/i.test(await s.p.locator("body").innerText()));
 await s.b.close();
