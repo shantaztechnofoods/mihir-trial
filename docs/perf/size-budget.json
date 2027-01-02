@@ -61,6 +61,11 @@
    "raw": 5854,
    "gz": 3243
   },
+  "chunk:MachineReports": {
+   "kind": "shared",
+   "raw": 83977,
+   "gz": 24429
+  },
   "chunk:MoreRowsNote": {
    "kind": "shared",
    "raw": 2428,
@@ -790,6 +795,16 @@
    "kind": "page",
    "raw": 34967,
    "gz": 10692
+  },
+  "src/modules/reports/CombinedMachineReport.jsx": {
+   "kind": "page",
+   "raw": 8844,
+   "gz": 4042
+  },
+  "src/modules/reports/CombinedMachineReport.jsx.css": {
+   "kind": "page-css",
+   "raw": 2099,
+   "gz": 1470
   },
   "src/modules/reports/index.js": {
    "kind": "page",

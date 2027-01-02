@@ -1389,6 +1389,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Machine reports** (`AtoZMachineReport` in `AtoZMachineReport.jsx`: company full report BOM → Ready; `MachineReports.jsx`:
   `CustomerMachineReport`, `OnHoldReport`, `PendingJobsReport`; opened from Machine Tracker → Reports chooser, §9): letterhead with
   the real logo, signatures, full trial certificate, critical serials, comments. What each shows and who can open it = **Report Master** (§17).
+* **Combined report for joined machines** (2027-01-02, owner 2027-01-01 09:59 "Combined report for 2–3 joined machines"): a joined machine's
+  Company / Customer report (Machine Tracker → Reports, or the card's company report) shows a **Combined report** button (`JoinedReportButton` in
+  `JoinedReportButton.jsx`, added in `machine-tracker/MtRareSheets.jsx` as pure additions). It opens `CombinedMachineReport` (`CombinedMachineReport.jsx`):
+  one letterhead, "Machines in this joined set", then each member's own report part (the same `AtoZMachineReport` / `CustomerMachineReport` with
+  `groupPart`, so Report Master and customer locks apply) each on a new A4 page, and the joined Trial Certificate once at the end. Pure rules:
+  `combinedReport.js` (`joinedReportMembers`, `canOpenCombinedReport`) and `combinedReportBuild.js` (`combinedCertPlan`, `buildCombinedReport`). Single machines: unchanged.
+  Tests: `tests/combinedReport.test.mjs`, e2e `tests/e2e/combined-report.mjs`.
 * Report language strings `i18n.js` (report output only).
 
 ---

@@ -1,5 +1,6 @@
 // Public surface of modules/reports — the names the app shell and other modules use.
 // Import from this file (not from the module's inner files) when you are outside modules/reports/.
+export { JoinedReportButton } from "./JoinedReportButton.jsx";
 export { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 export { HistoryPage } from "./HistoryPage.jsx";
 export { REPORT_LANGS } from "./i18n.js";
