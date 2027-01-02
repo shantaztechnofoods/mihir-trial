@@ -18,11 +18,14 @@ import { localIsoDate } from "../../stores/localDate.js";
 // certificate, the files marked "show customer", and a sign-off block.
 export function CustomerMachineReport({ machineId, machineLog = [], bomDefs = {}, handovers = [], checklistResponses = [], attachments = [], settings = {}, generatedBy = "",
   // 2026-11-04 (reports v2) — critical items with serials and completed comments.
-  pendingHandoverItems = [], outwardLog = [], auditLog = [], items = {}, allUsers = [] }) {
+  pendingHandoverItems = [], outwardLog = [], auditLog = [], items = {}, allUsers = [],
+  // 2027-01-02 (owner 2027-01-01 09:59) — one part of the Combined report ({ index, total, hideTrial }); null = unchanged.
+  groupPart = null }) {
   const machine = (machineLog || []).find((m) => String(m.id) === String(machineId)) || null;
   if (!machine) return <p className="mr-empty">Pick a machine to see its customer report.</p>;
   // 2026-11-24 — Report Master: which sections print (internal facts are locked off here).
   const master = resolveReportMaster((settings && settings.report) || {});
+  if (groupPart && groupPart.hideTrial) master.sections.customer = { ...master.sections.customer, trial: false };   // Combined report: the joined certificate prints once, not in each part
   const on = (key) => reportShows(master, "customer", key);
   const secOrder = ["journey", "critical", "trial", "attachments", "warranty", "signatures"].filter(on);
   const secNo = (k) => String(secOrder.indexOf(k) + 1);
@@ -86,14 +89,14 @@ export function CustomerMachineReport({ machineId, machineLog = [], bomDefs = {}
         <ul>{review.map((t, i) => <li key={i}>{t}</li>)}</ul>
       </> : <b>Checked before sending: no contradictions found in this customer report. This box is not printed.</b>}
     </div>
-    <ReportSheet kind="customer" settings={settings} title="Machine build and quality record" refText={ref} generatedBy={generatedBy} v4 foot="Thank you for choosing Shantaz · Generated from ERP records">
+    <ReportSheet groupPart={groupPart} kind="customer" settings={settings} title="Machine build and quality record" refText={ref} generatedBy={generatedBy} v4 foot="Thank you for choosing Shantaz · Generated from ERP records">
       {/* 2026-11-06 (reports v4) — the owner-approved customer layout: the same
           journey as the company report, without internal delays, holds,
           targets, ratings or blame. The full trial certificate is section 3;
           no separate certificate document goes out, and the PDF carries no
           links or attached files. */}
       <div data-report-header data-report-customer-hero>
-        <R4Header company={company} refText={ref} dateText={rptFmtD(new Date())}
+        <R4Header noLetterhead={!!groupPart} company={company} refText={ref} dateText={rptFmtD(new Date())}
           kindLine="Machine build and quality record · Customer machine report" machineName={machineName}
           photoUrl={bom.photoUrl || ""} photoAlt={`${machine.bomKey} machine`}
           idParts={[<>Model <b>{machine.bomKey}</b></>, machine.serialNo ? <>Serial no. <b className="r4-mono">{machine.serialNo}</b></> : null,

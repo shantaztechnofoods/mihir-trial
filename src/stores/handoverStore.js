@@ -405,3 +405,6 @@ export async function takeFromRack(id, { releasedBy } = {}) {
   if (!data) return { success: false, error: "Already taken, or no longer waiting." };
   return { success: true, handover: fromRow(data), slotCleared: true };
 }
+
+// 2027-01-01 (owner 16:08, migration 125): the same row shapes for the one-call Accept / Finish & Transfer (machine-tracker/oneSave.js).
+export { toRow as handoverToRow, fromRow as handoverFromRow };

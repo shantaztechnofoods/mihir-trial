@@ -53,6 +53,7 @@
     "reports": [
       "AtoZMachineReport",
       "CustomerMachineReport",
+      "JoinedReportButton",
       "OnHoldReport",
       "PendingJobsReport",
       "RPT_PERIODS",

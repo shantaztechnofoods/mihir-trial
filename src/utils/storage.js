@@ -6,7 +6,7 @@
 
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { shrinkImageFile } from "./imageResize.js";
+const shrinkImageFile = (file) => import("./imageResize.js").then((m) => m.shrinkImageFile(file), () => file);   // 2027-01-02 (perf, migration 125 PR): the photo shrinker loads on the first upload (own chunk) — keeps the shared App chunk inside its size budget; chunk not loadable → the original file, as shrinkImageFile itself does on any failure
 
 export const MEDIA_BUCKET = "item-media";
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;    // 25 MB cap on Storage uploads

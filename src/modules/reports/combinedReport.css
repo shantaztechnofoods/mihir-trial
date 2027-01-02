@@ -1,0 +1,22 @@
+/* src/modules/reports/combinedReport.css — the Combined report for joined machines (2027-01-02).
+   Loaded only with the combined report's own chunk. The machine parts reuse the r4 report styles. */
+
+/* Each machine's part: a thin band naming the machine, then its report (its header without the letterhead). */
+.r4-combined .r4-combined-part { margin-top: 26px; padding-top: 14px; border-top: 2px solid var(--r4-ink, #14110d); }
+.r4-combined .r4-part-band { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; font-size: 12px; color: var(--r4-mute, #5c5341); }
+.r4-combined .r4-part-no { font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--r4-blue, #2640B0); }
+.r4-combined .r4-part-id { font-weight: 600; color: var(--r4-ink, #14110d); }
+.r4-combined .r4-group-part .r4-head { margin-top: 0; }
+.r4-combined .r4-combined-note { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid #b45309; background: #fffbeb; color: #78350f; font-size: 12px; }
+[data-combined-report-partial] p + p { margin-top: 6px; }
+
+@media print {
+  /* One machine per part: every part (and the joined certificate) starts on a new A4 page. */
+  .r4-combined .r4-combined-part { break-before: page; page-break-before: always; margin-top: 0; padding-top: 0; border-top: 0; }
+  .r4-combined .r4-part-band { font-size: 8.5pt; margin-bottom: 4pt; break-after: avoid; page-break-after: avoid; }
+
+  /* The combined viewer prints alone: the single report sheet it was opened over stays on screen only. */
+  body.print-machine-report .mt-premium > .mt-report-modal:not(.mt-combined-modal):has(~ .mt-combined-modal),
+  body.print-machine-report > :not(.mt-combined-modal):has(~ .mt-combined-modal) { display: none !important; }
+  body.print-machine-report .mt-combined-modal .mt-report-bar { display: none !important; }
+}
