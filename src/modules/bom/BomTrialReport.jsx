@@ -362,7 +362,7 @@ export function BomTrialReportStep({ bomKey, bom, bomDefs = {}, isSrm = false, c
         </div>
         {msg && <div className="bte-note bts-msg" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
       </div>
-      {PF && <PF.BomPaperFormat p={{ bomKey, tpl, stored, bomDefs, setTpl, save, busy, dirty, msg }} />}
+      {PF && <PF.BomPaperFormat p={{ bomKey, tpl, stored, bomDefs, setTpl, save, busy, dirty, msg, isSrm }} />}
       <div className="btr-grid">
         <div className="space-y-3 min-w-0" data-bte-builder="">
           {tpl.sections.map((sec) => <SectionCard key={sec.id} sec={sec} setTpl={setTpl} />)}
