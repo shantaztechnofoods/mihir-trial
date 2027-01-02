@@ -39,7 +39,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   // While the video uploads, the first ✕ / Cancel only warns (inline, no browser dialog); the second one closes.
   const [stopArmed, setStopArmed] = useState(false);
   useEffect(() => { if (!videoBusy) setStopArmed(false); }, [videoBusy]);
-  const closeAsk = () => { if (busy) return; if (videoBusy && !stopArmed) { setStopArmed(true); return; } onClose(); };
+  // 2027-01-02 (review L1 of #788): the report is filled BEFORE the video now, so on the video step Cancel / ✕ (also the 2nd press
+  // during an upload) asks "Discard trial report?" when the report has unsaved changes, instead of closing at once.
+  const closeAsk = () => { if (busy) return; if (videoBusy && !stopArmed) { setStopArmed(true); return; } if (stage === "video" && escRef.current && escRef.current.dirty()) { setDiscardAsk(true); return; } onClose(); };
   // 2026-10-31 — editOnly: complete / correct a certificate already saved
   // with the Trial → Ready transfer, from the Machine Tracker. Same form,
   // same preview and print; onSubmit then only saves, no transfer.
@@ -125,13 +127,13 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   // A form with no changes closes on Esc as before; the SRM form keeps its own draft. While saving, Esc does nothing.
   const [discardAsk, setDiscardAsk] = useState(false);
   const escRef = useRef(null);
-  escRef.current = { ask: discardAsk, busy, dirty: () => !isSrm && (dirtyRef.current || !!String(narration || "").trim()) };
+  escRef.current = { ask: discardAsk, busy, videoBusy, dirty: () => !isSrm && (dirtyRef.current || !!String(narration || "").trim()) };
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
       const st = escRef.current;
       if (st.ask) { e.stopImmediatePropagation(); e.preventDefault(); setDiscardAsk(false); return; }
-      if (st.busy) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (st.busy || st.videoBusy) { e.stopImmediatePropagation(); e.preventDefault(); return; }   // review L2: Esc does nothing while the video uploads
       if (!st.dirty()) return;
       e.stopImmediatePropagation(); e.preventDefault(); setDiscardAsk(true);
     };

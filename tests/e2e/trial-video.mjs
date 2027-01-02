@@ -181,6 +181,14 @@ await p.locator('[data-tv-skipped="not_connected"]').waitFor({ timeout: 8000 }).
 const snSkip = await snOf();
 ok("laptop, not connected: amber skip shown at once, no upload button, Fill trial report enabled",
   await p.locator('[data-tv-gate="skipped"]').count() === 1 && await p.locator("[data-tv-upload]").count() === 0 && !(await p.locator("[data-tv-continue]").isDisabled()));
+// review L1 of #788: the report (name typed) is not lost by Cancel / ✕ on the video step — Discard asks first
+await p.locator("[data-tv-footer]").getByRole("button", { name: "Cancel" }).click(); await settle(p, 300);
+ok("laptop, video step: Cancel with a typed report asks 'Discard trial report?' (report not lost)", await p.locator("[data-tc-discard-ask]").count() === 1);
+await p.locator("[data-tc-keep-editing]").click(); await settle(p, 300);
+await p.locator('.tc-form header button[aria-label="Close"]').click(); await settle(p, 300);
+ok("laptop, video step: ✕ asks too; Keep editing stays on the video step", await p.locator("[data-tc-discard-ask]").count() === 1);
+await p.locator("[data-tc-keep-editing]").click(); await settle(p, 300);
+ok("laptop, video step: after Keep editing, still on the video step with the report kept", await p.locator('[data-tv-gate="skipped"]').count() === 1);
 await p.locator("[data-tv-continue]").click(); await settle(p, 500);
 ok("laptop, not connected: the preview opens with the amber skip banner", await p.locator("[data-cert-confirm]").count() === 1
   && /Trial video skipped — Google Drive not connected/.test(await p.locator("[data-tv-skip-banner]").innerText().catch(() => "")));

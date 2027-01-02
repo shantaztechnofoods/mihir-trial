@@ -408,6 +408,10 @@ test("form: local mode opens the form directly (unchanged); with an upload serve
     assert.ok(/const toPreview = \(\) => showStage\(videoOn && !gateDone \? "video" : "preview"\)/.test(modal), "Preview Certificate goes through the video step when it is due");
     assert.ok(/const gate = videoOn && !gateDone && stage === "video";/.test(modal) && modal.includes('setGateDone(true); showStage("preview");'), "after the video: the certificate preview + confirm");
     assert.ok(modal.includes("if (videoOn && !tvValid(video) && !videoSkip)"), "Confirm still refuses without a video or a recorded skip");
+    // review L1 / L2 of #788: the report typed before the video is never lost by Cancel / ✕ / Esc on the video step
+    assert.ok(/if \(stage === "video" && escRef\.current && escRef\.current\.dirty\(\)\) \{ setDiscardAsk\(true\); return; \}/.test(modal), "L1: Cancel / ✕ on the video step asks Discard when the report has changes");
+    assert.ok(modal.indexOf("if (videoBusy && !stopArmed) { setStopArmed(true); return; }") < modal.indexOf('if (stage === "video" && escRef.current'), "L1: the 'still uploading' warning still comes first");
+    assert.ok(/escRef\.current = \{ ask: discardAsk, busy, videoBusy,/.test(modal) && modal.includes("if (st.busy || st.videoBusy) { e.stopImmediatePropagation(); e.preventDefault(); return; }"), "L2: Esc is ignored while the video uploads");
     const fix = J.render(J.Modal.TrialCertificateModal, { ...base, editOnly: true, initialCert: { trialByName: "A", trialVideo: V1 }, currentUser: { role: "Admin" }, onSaveTrialVideo: async () => ({ success: true }) });
     assert.ok(!fix.includes("data-tv-gate") && fix.includes('data-tv-panel="has"') && fix.includes("Replace video"), "a correction: video line + Admin Replace");
     const fixTrial = J.render(J.Modal.TrialCertificateModal, { ...base, editOnly: true, initialCert: { trialByName: "A", trialVideo: V1 }, currentUser: { role: "Trial" }, onSaveTrialVideo: async () => ({ success: true }) });
