@@ -325,6 +325,17 @@ const rvCheck = async (specs) => {
       let w = why(el);
       // a card below the fold rises in once scrolled to (worldMotion .wu-reveal): give it a moment
       for (let t = 0; t < 4 && w.startsWith("transparent"); t++) { await wait(150); w = why(el); }
+      // 2027-01-02 (owner 14:42, department phone): an action folded behind its card's "More" row, or a job row in the
+      // "Pending jobs" drawer of the left menu, counts as visible only if ONE tap shows it — that tap is made here and the
+      // element is measured again (still visible, on screen, not covered). Nothing else is relaxed.
+      const more = w && el.closest(".wu-card[data-dpx-compact]")?.querySelector('.dpx-more[aria-expanded="false"]');
+      if (more) { more.click(); await frame(); await frame(); el.scrollIntoView({ block: "center", inline: "nearest" }); await frame(); w = why(el); }
+      const drawer = w && el.closest('[data-dpx-jobs=""]') && document.querySelector("[data-dept-jobs-entry]");
+      if (drawer) {
+        drawer.click(); await wait(400); await frame(); el.scrollIntoView({ block: "center", inline: "nearest" }); await frame(); w = why(el);
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(250);
+        if (!w) { res = ""; break; }   // measured inside the open drawer; it closes again so the page behind is measured as before
+      }
       if (!w) { el.setAttribute("data-rv-hit", String(k)); res = ""; break; }
       if (res === null) res = w;
     }

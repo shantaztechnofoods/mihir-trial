@@ -104,6 +104,7 @@ import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMy
 import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:52 (owner): the filter bar above the cards (same on-demand chunk)
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
+import { DeptJobsDrawerLazy } from "./deptPhoneLazy.jsx";   // 2027-01-02 (owner 14:42): Pending jobs → left menu entry + drawer (department phone only)
 import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
 import { useDeptTake, takeAcceptTitle, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
@@ -2501,6 +2502,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               {/* Pending jobs for your department */}
               {(!isProdHead || isDeptHead) && (
                 <Section title="Pending jobs for your department" count={myJobs.length} hint="parts and work still open — never blocks a transfer, except Trial → Ready (Ready needs every job closed)">
+                  {!isProdHead && hasDepartments && <DeptJobsDrawerLazy count={myJobs.length} userId={currentUser?.id} />}{/* 2027-01-02 (owner 14:42): on a department phone this list is a drawer from the left menu */}
                   {myJobs.length === 0 && <Empty text="No open job for your department." />}
                   <div className="flex flex-col gap-2">
                     {myJobs.map((p) => {

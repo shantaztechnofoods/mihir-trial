@@ -186,6 +186,11 @@
    "raw": 1334,
    "gz": 1257
   },
+  "chunk:deptJobsNav": {
+   "kind": "shared",
+   "raw": 1809,
+   "gz": 1463
+  },
   "chunk:displayDay": {
    "kind": "shared",
    "raw": 1448,
@@ -451,6 +456,11 @@
    "raw": 470617,
    "gz": 83604
   },
+  "src/app/layout/DeptJobsEntry.jsx": {
+   "kind": "page",
+   "raw": 2409,
+   "gz": 1843
+  },
   "src/app/layout/GlobalSearch.jsx": {
    "kind": "page",
    "raw": 14543,
@@ -620,6 +630,16 @@
    "kind": "page-css",
    "raw": 7208,
    "gz": 2833
+  },
+  "src/modules/machine-tracker/DeptPhoneMore.jsx": {
+   "kind": "page",
+   "raw": 4955,
+   "gz": 2569
+  },
+  "src/modules/machine-tracker/DeptPhoneMore.jsx.css": {
+   "kind": "page-css",
+   "raw": 5056,
+   "gz": 2302
   },
   "src/modules/machine-tracker/DispatchControls.jsx": {
    "kind": "page",
