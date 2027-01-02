@@ -9,6 +9,7 @@ import { tcSignedDate, tcSigners } from "./certRules.js";
 import { SrmCertificateSheet } from "./SrmCertificateSheet.jsx";
 import { TcJoinedMachines } from "./TcJoinedMachines.jsx";   // 2026-12-14 (owner 13:54): joined trial, every serial (migration 104)
 import { TcHeadQr } from "./TcVideoQr.jsx";   // 2026-12-14 (owner 17:56): QR of the trial video; 2026-12-21 (owner 18:18): top-right of the details
+import { TcPaperSheet } from "./TcPaperSheet.jsx"; import { pfCertFormat } from "../../utils/trialPaperFormat.js";   // 2027-01-02 (owner 11:32): the BOM's paper certificate format
 import { TcTemplateSheet } from "./TcTemplateSheet.jsx"; import { ttCertTemplate } from "../../utils/trialTemplate.js";   // 2026-12-14 (owner 14:07): print from the certificate's own template snapshot (migration 105)
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
@@ -310,6 +311,13 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
   }
   // 2026-12-14 (owner 14:07) — a certificate filled from a BOM trial report template prints from its
   // own snapshot (only the enabled fields, custom labels and custom fields). No snapshot: as before.
+  // 2027-01-02 (owner 11:32) — a certificate filled in the BOM's paper format prints like the paper, from its own copy.
+  const pfSnap = pfCertFormat(cert);
+  if (pfSnap) {
+    return <TcPaperSheet machine={machine} cert={cert} fmt={pfSnap} remarks={remarks} embedded={embedded} company={company} signatures={signatures}
+                         kit={{ Field: TcSheetField, Sig: TcSheetSig, Seal: TcSeal, sigSrc: tcSigSrc, logo: BRAND_LOGO_DATA_URI, legalName: RPT_LEGAL_NAME,
+                                contactLine: rptContactLine, fmtDate: tcFmtDate, signedDate: tcSignedDate, signers: tcSigners, Joined: TcJoinedMachines }} />;
+  }
   const ttSnap = ttCertTemplate(cert);
   if (ttSnap) {
     return <TcTemplateSheet machine={machine} cert={cert} tpl={ttSnap} remarks={remarks} embedded={embedded} company={company} signatures={signatures}

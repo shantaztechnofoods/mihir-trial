@@ -28,6 +28,8 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `trialVideoShrinkPlan.js` — pure shrink rules (when it pays off, target size, recorder type) | 40 |
 | `TcTemplateFields.jsx` (2026-12-14 owner 14:07: the Standard form drawn from the BOM's trial report template — only enabled fields, custom labels and custom fields; desktop tables + phone steps) | 175 |
 | `TcTemplateSheet.jsx` (2026-12-14 owner 14:07: the A4 sheet of a templated certificate, rendered from its own `templateSnapshot`) | 160 |
+| `TcPaperFields.jsx` (2027-01-02 owner 11:32: the form of a BOM paper format — laptop = the paper's tables, phone = one page of per-row cards; loaded on demand) | 150 |
+| `TcPaperSheet.jsx` (2027-01-02 owner 11:32: the A4 sheet of a paper-format certificate, rendered from its own `paperFormat` like the paper) | 110 |
 | `TcJoinedMachines.jsx` (2026-12-14: `TcJoinedMachines` line on the sheet / print / reports, `TcJoinedBanner` on the form) | 30 |
 | `TcJoinedDetails.jsx` (2026-12-31 owner 16:56: on a joined set the form's banner + one Details block per machine — BOM, serial, where it is, Trial time target; loaded on demand by TrialCertificateModal; `SrmCertFields.jsx` is loaded on demand the same way since 2026-12-31) | 70 |
 | `SrmCertFields.jsx` — SRM fill step (fields only) | 195 |
