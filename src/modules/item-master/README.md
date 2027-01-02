@@ -31,6 +31,7 @@ Item Master: the item list, quick stock change, item detail with history, add / 
 | `ItemSheetIO.jsx` + `item-sheet-io.css` | lazy chunk: `ItemSheetExportDialog` (tick columns, with data or blank template, saved templates) and `ItemSheetImportWizard` (file → header row + mapping the admin must confirm → virtualized preview with inline fix / skip / Mark as same, problem rows download → apply → Undo) |
 | `ItemExportDialog.jsx` + `item-export.css` (2027-01-01 owner 18:08–18:11) | lazy chunk: the ONE Export dialog (was `ItemSheetExportDialog` in `ItemSheetIO.jsx`): presets Stock / Minimum stock / Full item list (old Export) / Blank template, saved templates, folded Choose columns, one Download Excel |
 | `itemExportPresets.js` (2027-01-01 owner 18:08–18:11) | pure: `EXPORT_PRESETS`, `exportPresetsFor(canSheet)`, `fullItemListRows` (the old Export columns) |
+| `itemImportPreview.js` (2027-01-02 owner 16:36 / 16:46) | pure import-screen helpers: `newItemDefaultsLine` (what new items get when the file has no Code / Category / Item Name), `mappingConflicts` (two columns that look like one field), `sheetReadOptions` (CSV read as text) |
 
 `index.js` is the public surface — the app shell imports only from it: `InventoryPage`.
 `itemImport.js` (Excel parsing / item-code generation) moved here from `src/utils/` — only Item Master uses it.
