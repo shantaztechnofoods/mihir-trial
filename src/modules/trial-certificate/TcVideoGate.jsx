@@ -209,7 +209,9 @@ function useReplaceGate({ machine, members, currentUser, canUpload }) {
  * Step 1 of a NEW Trial → Ready: upload the trial video, then "Fill trial report".
  * members: the joined trial group (2+ machines share ONE video), or null / [machine].
  */
-export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, video, onVideo, onContinue, onBusy, canUploadVideo = null }) {
+// 2027-01-02 (owner 13:36 "पहले ट्रायल रिपोर्ट भरेगा उसके बाद वो वीडियो अपलोड करेगा, देन सर्टिफिकेट जनरेट होगा"): `after` = the report is
+// already filled (new order: 1 report → 2 video → 3 certificate). Same upload / skip / replace rules; only the words change.
+export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, video, onVideo, onContinue, onBusy, canUploadVideo = null, after = false }) {
   const targetIds = useMemo(() => tvTargetIds(machine, members), [machine, members]);
   const have = tvValid(video);
   // Whoever reached this step could upload (Finish Trial → Ready is a Finish & Transfer button), so they may
@@ -228,10 +230,11 @@ export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, v
   return (
     <div className="space-y-4" data-tv-gate={have ? "done" : skipped ? "skipped" : "todo"}>
       <section className={TC_CARD}>
-        <div className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Step 1 of 2 · Trial video</div>
+        <div className="text-[12px] font-bold uppercase tracking-wide text-slate-500">{after ? "Step 2 of 3 · Trial video" : "Step 1 of 2 · Trial video"}</div>
         <h3 className="mt-1 text-[18px] font-black text-slate-900">Upload the machine's trial video</h3>
         <p className="mt-1 text-[13px] text-slate-600">
-          Record the machine running (or choose the video from the gallery). The trial report opens after the upload.
+          {after ? "The trial report is filled. Record the machine running (or choose the video from the gallery), then check and confirm the certificate."
+                 : "Record the machine running (or choose the video from the gallery). The trial report opens after the upload."}
           {group ? ` One video covers all ${targetIds.length} joined machines.` : ""}
         </p>
         <div className="mt-4 space-y-3">
@@ -246,7 +249,7 @@ export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, v
           {skipped && (
             <div data-tv-skipped={st.code} role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
               <div className="font-semibold"><LeadIcon e="⚠" />{st.error}</div>
-              <div className="mt-1 text-amber-800">You can fill the trial report now. The skip is recorded on the certificate.</div>
+              <div className="mt-1 text-amber-800">{after ? "You can confirm the certificate now." : "You can fill the trial report now."} The skip is recorded on the certificate.</div>
               <button type="button" onClick={probe} data-tv-recheck className={TC_BTN_GHOST + " mt-2 !py-2"}>Check again</button>
             </div>
           )}
@@ -258,9 +261,9 @@ export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, v
       </section>
       <button type="button" onClick={() => onContinue(skipped ? st.code : null)} disabled={!(have || skipped) || busy} data-tv-continue
               className={TC_BTN_PRIMARY + " w-full !py-4 !text-[16px] inline-flex items-center justify-center"} style={{ color: "#fff" }}>
-        Fill trial report →
+        {after ? "Check certificate →" : "Fill trial report →"}
       </button>
-      {!have && !skipped && <div className="text-center text-[12px] text-slate-500" data-tv-locked>The trial report unlocks after the video is uploaded.</div>}
+      {!have && !skipped && <div className="text-center text-[12px] text-slate-500" data-tv-locked>{after ? "The certificate unlocks after the video is uploaded." : "The trial report unlocks after the video is uploaded."}</div>}
     </div>
   );
 }

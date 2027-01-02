@@ -46,6 +46,9 @@
       "emptyPendingJob",
       "flagField",
       "normalizePendingJob"
+    ],
+    "trial-certificate": [
+      "*"
     ]
   },
   "handlers": [],

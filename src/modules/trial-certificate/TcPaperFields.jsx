@@ -7,10 +7,10 @@
 //   value rows are one line each; number keypad (inputMode decimal), 48 px boxes, 16 px text (no zoom).
 // Values go to cert.paper.head / cert.paper.cells and the trial date to cert.trialDate (see trialPaperFormat.js).
 // Only the form; sign-off, reason, video, preview, print and Confirm stay in the modal.
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { TC_CARD, TC_CELL, TC_INP, TcLabel, TcReadOnly, TcSectionHead } from "./TrialCertificateSheet.jsx";
 import { tcGridKeyDown } from "./tcGridNav.js";
-import { pfCell, pfCellPath, pfGroupSpans, pfHasGroups, pfHeadPath, pfHeadValue } from "../../utils/trialPaperFormat.js";
+import { pfCell, pfCellPath, pfGroupSpans, pfHasGroups, pfHeadPath, pfHeadValue, pfHint } from "../../utils/trialPaperFormat.js";
 
 const CSS = `
 .tcp-title{text-align:center}
@@ -59,7 +59,7 @@ function HeaderFields({ fmt, cert, machine, upd, phone }) {
           return (
             <div key={h.id}>
               <TcLabel>{h.label}</TcLabel>
-              <input value={pfHeadValue(h, cert, machine)} aria-label={h.label} onChange={(e) => upd(pfHeadPath(h.id), e.target.value)} className={TC_INP + " tcp-txt"} data-tcp-head={h.id} />
+              <input value={pfHeadValue(h, cert, machine)} aria-label={h.label} onChange={(e) => upd(pfHeadPath(h.id), e.target.value)} className={TC_INP + " tcp-txt"} data-tcp-head={h.id} data-empty={pfHeadValue(h, cert, machine).trim() ? undefined : "1"} />
             </div>
           );
         })}
@@ -74,7 +74,7 @@ const Box = ({ s, row, col, cert, upd, label, phone }) => {
   const key = `${s.id}~${row.id}~${col.id}`;
   if (s.type === "yesno") {
     return (
-      <span className="tcp-yn" role="group" aria-label={label} data-tcp-cell={key}>
+      <span className="tcp-yn" role="group" aria-label={label} data-tcp-cell={key} data-empty={v ? undefined : "1"}>
         {["Yes", "No"].map((x) => (
           <button key={x} type="button" aria-pressed={v === x ? "true" : "false"} data-yn={x}
                   onClick={() => upd(pfCellPath(s.id, row.id, col.id), v === x ? "" : x)}>{x}</button>
@@ -82,12 +82,15 @@ const Box = ({ s, row, col, cert, upd, label, phone }) => {
       </span>
     );
   }
-  return (
+  const hint = pfHint(s, row, v);   // owner 13:46: warn, never block
+  return (<>
     <input value={v} inputMode={s.type === "number" ? "decimal" : "text"}
            onChange={(e) => upd(pfCellPath(s.id, row.id, col.id), e.target.value)}
            className={TC_CELL + (s.type === "text" ? " tcp-txt" : "")} aria-label={label}
-           data-tcp-cell={key} {...(phone ? { enterKeyHint: "next" } : {})} />
-  );
+           data-tcp-cell={key} data-empty={v.trim() ? undefined : "1"} data-hint={hint ? "1" : undefined} title={hint || undefined}
+           {...(phone ? { enterKeyHint: "next" } : {})} />
+    {hint && <span className="tcp-hint" data-tcp-hint={key}>{hint}</span>}
+  </>);
 };
 const rowName = (s, row) => `${row.group ? `${row.group} ${row.label}` : row.label}`;
 
@@ -149,14 +152,19 @@ function SectionCards({ s, cert, upd }) {
 }
 
 export function TcPaperFields({ machine, cert, upd, fmt, phone = false }) {
+  const [mark, setMark] = useState(false);
+  // owner 13:46: progress line + Show empty / tap-to-jump (TcPaperAssist.jsx, on demand)
+  const [A, setA] = useState(null);
+  useEffect(() => { import("./TcPaperAssist.jsx").then(setA, () => {}); }, []);
   if (!fmt) return null;
   return (
-    <div className="space-y-4" data-tcp-fields="" data-tcp-layout={phone ? "phone" : "table"}>
+    <div className="space-y-4" data-tcp-fields="" data-tcp-layout={phone ? "phone" : "table"} data-tcp-mark={mark ? "1" : "0"}>
       <style>{CSS}</style>
+      {A && <A.TcPaperProgress cert={cert} fmt={fmt} mark={mark} setMark={setMark} />}
       <HeaderFields fmt={fmt} cert={cert} machine={machine} upd={upd} phone={phone} />
       {fmt.sections.map((s) => (
         <section key={s.id} className={TC_CARD + (phone ? " tcp-ph" : "")} data-tcp-section={s.id}>
-          <TcSectionHead title={s.label} />
+          {phone ? <div className="tcp-sh" data-tcp-sticky="">{s.label}</div> : <TcSectionHead title={s.label} />}
           {phone ? <SectionCards s={s} cert={cert} upd={upd} /> : <SectionTable s={s} cert={cert} upd={upd} />}
         </section>
       ))}
