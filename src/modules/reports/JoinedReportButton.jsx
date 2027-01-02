@@ -9,7 +9,9 @@ import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { importWithReload } from "../../utils/lazyImport.js";
 import { printWithTitle } from "./reportFormat.js";
-import { canOpenCombinedReport, combinedReportRef, joinedReportMembers } from "./combinedReport.js";
+import { isSupabaseEnabled } from "../../config/env.js";
+import { fetchTrialGroupMembers } from "../../stores/machineJoinStore.js";
+import { canOpenCombinedReport, combinedReportRef, joinedReportMembers, missingGroupMembers } from "./combinedReport.js";
 
 const CombinedMachineReport = lazy(() => importWithReload(() => import("./CombinedMachineReport.jsx")).then((m) => ({ default: m.CombinedMachineReport })));
 
@@ -20,10 +22,25 @@ const Loading = () => (
 /** kind: "company" | "customer"; machine: the report's machine; every other prop goes to the report. */
 export function JoinedReportButton({ kind, machine, machineLog = [], settings = {}, currentUser = null, ...reportProps }) {
   const [open, setOpen] = useState(false);
+  // Supabase on: read the whole joined set (trial_group_members, read only) — department RLS can hide a partner
+  // from this login's list, and the report must say so instead of printing a silently partial set.
+  // null = not read (local mode, or the read failed) → the local list is the set.
+  const [groupRows, setGroupRows] = useState(null);
+  const gid = machine && machine.trialGroupId ? String(machine.trialGroupId) : "";
+  useEffect(() => {
+    if (!gid || !isSupabaseEnabled()) return undefined;
+    let live = true;
+    fetchTrialGroupMembers(machine.id)
+      .then((r) => { if (live && r && r.success && Array.isArray(r.rows) && !r.local) setGroupRows(r.rows); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [gid, machine && machine.id]);
   const anchor = useRef(null);
   const role = currentUser && currentUser.role;
-  const allowed = canOpenCombinedReport({ kind, machine, machineLog, settings, role });
-  const members = allowed ? joinedReportMembers(machineLog, machine) : [];
+  const allowed = canOpenCombinedReport({ kind, machine, machineLog, settings, role, groupRows });
+  const missing = allowed ? missingGroupMembers(machineLog, machine, groupRows) : [];
+  const local = allowed ? joinedReportMembers(machineLog, machine) : [];
+  const members = !allowed ? [] : missing.length ? [...(local.length ? local : [machine]), ...missing] : local;
   useEffect(() => {
     if (!open) return undefined;
     // Esc closes only this sheet (the single report under it stays open).
@@ -67,7 +84,7 @@ export function JoinedReportButton({ kind, machine, machineLog = [], settings = 
             <div className="mt-report-sheet mx-auto w-full max-w-4xl rounded-xl p-4 sm:p-8" style={{ background: "#fff", boxShadow: "0 24px 60px rgba(17,24,39,0.25)" }}>
               <SafeBoundary name="combined-report" label="this report">
                 <Suspense fallback={<Loading />}>
-                  <CombinedMachineReport kind={kind} machineId={machine.id} machineLog={machineLog} settings={settings} generatedBy={by} {...reportProps} />
+                  <CombinedMachineReport kind={kind} machineId={machine.id} machineLog={machineLog} settings={settings} generatedBy={by} groupRows={groupRows} {...reportProps} />
                 </Suspense>
               </SafeBoundary>
             </div>

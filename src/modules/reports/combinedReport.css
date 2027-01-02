@@ -7,6 +7,8 @@
 .r4-combined .r4-part-no { font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--r4-blue, #2640B0); }
 .r4-combined .r4-part-id { font-weight: 600; color: var(--r4-ink, #14110d); }
 .r4-combined .r4-group-part .r4-head { margin-top: 0; }
+.r4-combined .r4-combined-note { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid #b45309; background: #fffbeb; color: #78350f; font-size: 12px; }
+[data-combined-report-partial] p + p { margin-top: 6px; }
 
 @media print {
   /* One machine per part: every part (and the joined certificate) starts on a new A4 page. */

@@ -42,6 +42,7 @@
   "handlers": [],
   "stores": [
     "stores/localDate.js",
+    "stores/machineJoinStore.js",
     "stores/pendingItemsStore.js"
   ],
   "shared": [
@@ -62,6 +63,9 @@
     "shared/ui/useDialogFocus.js"
   ],
   "core": {
+    "config": [
+      "config/env.js"
+    ],
     "utils": [
       "utils/brandLogo.js",
       "utils/csvSafe.js",

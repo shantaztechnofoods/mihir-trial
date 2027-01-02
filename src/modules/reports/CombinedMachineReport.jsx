@@ -15,17 +15,27 @@ import { TC_SHEET_CSS, TrialCertificateSheet } from "../trial-certificate/index.
 import { RPT_LEGAL_NAME, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import "./combinedReport.css";
 
-export function CombinedMachineReport({ kind = "company", machineId, machineLog = [], bomDefs = {}, settings = {}, generatedBy = "", ...rest }) {
+export function CombinedMachineReport({ kind = "company", machineId, machineLog = [], bomDefs = {}, settings = {}, generatedBy = "", groupRows = null, ...rest }) {
   const machine = (machineLog || []).find((m) => String(m.id) === String(machineId)) || null;
-  const rpt = buildCombinedReport({ kind, machine, machineLog, bomDefs, settings });
+  const rpt = buildCombinedReport({ kind, machine, machineLog, bomDefs, settings, groupRows,
+    handovers: rest.handovers, checklistResponses: rest.checklistResponses, pendingHandoverItems: rest.pendingHandoverItems });
   if (!rpt) return <p className="mr-empty" data-combined-report-empty>This machine is not joined with another machine, so it has no combined report.</p>;
+  // Some machines of the set are hidden from this login (another department): never print a silently partial report.
+  if (rpt.partial) return (
+    <div className="mr-empty" role="alert" data-combined-report-partial>
+      <p><b>Not all machines of this set are visible to you.</b> The combined report needs every machine of {rpt.title}.</p>
+      <p>Not visible to you: {rpt.missing.map((m) => `${m.bomKey || "Machine"}${m.serialNo ? ` ${m.serialNo}` : ""}${m.currentDepartment ? ` (now in ${m.currentDepartment})` : ""}`).join(", ")}.</p>
+      <p>Ask an Admin or the Production Head to open it, or use this machine's own report.</p>
+    </div>
+  );
   const customer = kind === "customer";
   const company = rptCompany(settings);
   const name = company.name || RPT_LEGAL_NAME;
   const n = rpt.rows.length;
   const head = customer ? "Machine build and quality record" : "Machine production report";
   const shared = rpt.sharedCert;
-  const sharedLabels = shared ? rpt.rows.filter((r) => shared.coveredIds.includes(String(r.id))).map((r) => `${r.bomKey}${r.serialNo ? ` ${r.serialNo}` : ""}`) : [];
+  const sharedLabels = shared ? shared.labels : [];   // from the certificate itself
+  const allCovered = shared && shared.coveredIds.length === n && !shared.notInSet.length;
   const common = { machineLog, bomDefs, settings, generatedBy, ...rest };
   return (
     <div className={customer ? "mr-doc rpt-doc rpt-customer r4-doc r4-combined" : "mr-doc r4-doc r4-company r4-combined"}
@@ -44,7 +54,7 @@ export function CombinedMachineReport({ kind = "company", machineId, machineLog 
               verdict={rpt.verdict} verdictAttr={{ "data-report-status": "" }} />
           </div>
           <R4Sec n="A" title="Machines in this joined set" count={`${n} machines`} attr={{ "data-combined-members": "" }}
-                 intro={`These machines work together as one set, so they share this report. Each machine's own record follows, one after the other.${shared ? ` The joined trial certificate covers ${sharedLabels.length === n ? `all ${n} machines` : sharedLabels.join(" + ")} and is printed once, at the end.` : ""}`}>
+                 intro={`These machines work together as one set, so they share this report. Each machine's own record follows, one after the other.${shared ? ` The joined trial certificate covers ${allCovered ? `all ${n} machines` : sharedLabels.join(" + ")} and is printed once, at the end.` : ""}`}>
             <table className="r4-t">
               <thead><tr><th className="num">No.</th><th>Machine</th><th>Model</th><th>Serial no.</th><th>Status</th>{rpt.rows.some((r) => r.cert) ? <th>Trial certificate</th> : null}</tr></thead>
               <tbody>
@@ -54,7 +64,7 @@ export function CombinedMachineReport({ kind = "company", machineId, machineLog 
                     <td data-l="Machine"><b>{r.name}</b></td>
                     <td data-l="Model">{r.bomKey}</td>
                     <td data-l="Serial no." className="r4-mono">{r.serialNo || "—"}</td>
-                    <td data-l="Status">{r.ready ? <R4Pill tone="ok" icon="check">{r.status}</R4Pill> : <R4Pill tone="warn" icon="clock">{r.status}</R4Pill>}</td>
+                    <td data-l="Status">{r.done ? <R4Pill tone="ok" icon="check">{r.status}</R4Pill> : <R4Pill tone="warn" icon="clock">{r.status}</R4Pill>}</td>
                     {rpt.rows.some((x) => x.cert) ? <td data-l="Trial certificate">{r.cert || "—"}</td> : null}
                   </tr>
                 ))}
@@ -80,6 +90,7 @@ export function CombinedMachineReport({ kind = "company", machineId, machineLog 
               <R4Sec n="T" title="Joined trial certificate" cls="mr-cert-sec" attr={{ "data-report-trial": "" }}
                      extra={<R4Pill tone="blue" icon="check">Certificate issued · {rptFmtD(shared.cert.trialDate || shared.cert.updatedAt)}</R4Pill>}
                      intro={`One trial certificate covers ${sharedLabels.join(" + ")}, tested together. It is part of this report; no separate certificate is ${customer ? "sent" : "issued"}.`}>
+                {shared.notInSet.length ? <p className="r4-combined-note" data-combined-cert-mismatch>This certificate also names {shared.notInSet.join(" + ")}, which {shared.notInSet.length === 1 ? "is" : "are"} no longer joined with this set.</p> : null}
                 <div className="mr-cert"><style>{TC_SHEET_CSS}</style><TrialCertificateSheet machine={shared.machine} cert={shared.cert} embedded signatures company={company} /></div>
               </R4Sec>
             </div>
