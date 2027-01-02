@@ -43,6 +43,7 @@
       "utils/inFlight.js",
       "utils/sameId.js",
       "utils/stockEntryUndo.js",
+      "utils/trialPaperFormat.js",
       "utils/trialTemplate.js"
     ]
   },

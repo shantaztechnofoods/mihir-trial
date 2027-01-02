@@ -1315,6 +1315,19 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   without a snapshot prints as before. A correction of a saved certificate keeps the template it was filled with. SRM BOMs keep the SRM
   form. Joined trial (#617): the opening machine's BOM template is used (linked BOMs share one); a correction of a joined certificate is
   now saved on EVERY machine of the group (`tcGroupPeerIds`, `handleUpdateTrialCertificate`).
+* **Paper certificate format per BOM** (owner 2027-01-02 11:32 + 11:41, no migration): BOM edit → Trial report → "Paper certificate
+  format" (`BomPaperFormat`, `bom/BomPaperFormat.jsx`, loaded on demand) defines the certificate like the staff's paper sheet — title,
+  header fields (typed, or filled from the machine: name, model, serial, trial date), sections = tables of rows × columns (one column =
+  single-value rows; optional "Speed set" group per row; Numbers / Text / Yes / No). Add / rename / remove (asks "Are you sure?") / move
+  sections, rows, columns, header fields; copy from another BOM; Undo; Cancel changes; live paper preview; "Save paper format" = the same
+  `handleSaveBomTrialTemplate` (RPC `bom_save_trial_template`, outward.editBOM, audit `bom_trial_template_updated`; linked BOMs share
+  it). Stored as `trialTemplate.paper` (kept by `normalizeTrialTemplate`); `{ off: true }` = standard certificate. Model:
+  `utils/trialPaperFormat.js` (`pfKhakhraPreset` seed for M-20 / R-20, `pfFormatForFill`, `pfCertWithFormat`). Finish Trial → Ready:
+  `TrialCertificateModal` opens `TcPaperFields` (`trial-certificate/TcPaperFields.jsx`, on demand): laptop = the paper's tables, phone =
+  ONE scrolling page of per-row cards (number keypad, 48 px boxes, no steps). A joined set fills ONE certificate in its BOMs' format (the
+  saved certificate's copy wins). The certificate keeps `paperFormat` + `paper.head` / `paper.cells`; trial date and sign-off keep today's
+  keys. `TcPaperSheet` prints / embeds it like the paper. Old certificates, SRM BOMs and BOMs without a format: unchanged. Tests:
+  tests/trialPaperFormat.test.mjs, e2e bom-paper-format.
 * **Trial video before the certificate, QR on the certificate** (owner 2026-12-14 17:56, approved 17:58; migration 107; Edge Function
   `trial-video`). A NEW Trial → Ready opens on step 1 "Upload the machine's trial video" (`TcVideoGate`, `trial-certificate/TcVideoGate.jsx`):
   big "Upload trial video" (phone camera, `accept="video/*" capture="environment"`) + "Choose from gallery"; progress % and MB, "Weak Wi-Fi —

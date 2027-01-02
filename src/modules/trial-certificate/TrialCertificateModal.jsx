@@ -17,9 +17,12 @@ import { TcVideoGate, TcVideoPanel } from "./TcVideoGate.jsx";   // 2026-12-14 (
 import { tvCanReplace, tvCertWithVideo, tvExisting, tvGateOn, tvSkipRecord, tvSkipText, tvTargetIds, tvValid } from "./trialVideoRules.js";
 import { trialVideoServerOn } from "./trialVideoUpload.js";
 import { tcGridKeyDown } from "./tcGridNav.js";
+import { pfCertWithFormat, pfFill, pfFormatForFill, pfStripPaperBom } from "../../utils/trialPaperFormat.js";   // 2027-01-02 (owner 11:32): the BOM's paper certificate format
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
 const NoBanner = () => null;
+// 2027-01-02: a joined machine's BOM format — the BOM list this browser already keeps (bomsStore cache, read only).
+const pfCachedBomDefs = () => { try { return JSON.parse(localStorage.getItem("erp_bomdefs") || "{}") || {}; } catch { return {}; } };
 export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null, canUploadVideo = null }) {   // canUploadVideo: 2026-12-21 (owner 15:09) Replace video — the upload gate (canFinishTransfer)
   // 2026-12-14 (owner 17:56, approved 17:58) — a NEW Trial → Ready first asks for the trial VIDEO
   // (uploaded to Google Drive); the form opens only after it is saved. A correction (editOnly) shows the
@@ -47,10 +50,13 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                                                 : { ...mkTrialCert(), ...(initialCert || {}) }));
   const [narration, setNarration] = useState("");
   // 2026-12-14 (owner 14:07) — the BOM's trial report template (null = today's full form, screens unchanged).
-  const [tpl] = useState(() => (isSrm ? null : ttTemplateForFill(bomDef, initialCert, editOnly)));
+  // 2027-01-02 (owner 11:32) — the paper format (BOM → Trial report → Paper format; M-20 / R-20 seeded). A joined set uses
+  // the format of its BOMs and its ONE certificate (a saved certificate keeps its own copy). null = the forms below, unchanged.
+  const [pf] = useState(() => pfFormatForFill({ bomKey: machine.bomKey, bomDef, members: trialGroup, bomDefs: pfCachedBomDefs(), initialCert, editOnly, isSrm }));
+  const [tpl] = useState(() => (isSrm || pf ? null : ttTemplateForFill(pfStripPaperBom(bomDef), initialCert, editOnly)));
   const tplOn = !!tpl;
   const tplHide = (key) => (tplOn && !ttSignerOn(tpl, key) ? { display: "none" } : undefined);
-  const withTpl = (c) => (tplOn ? ttCertWithTemplate(c, tpl) : c);
+  const withTpl = (c) => (pf ? pfCertWithFormat(c, pf) : tplOn ? ttCertWithTemplate(c, tpl) : c);
   const [trialSigOpen, setTrialSigOpen] = useState(false);
   const [checkSigOpen, setCheckSigOpen] = useState(false);
   const [helper2SigOpen, setHelper2SigOpen] = useState(false);
@@ -81,10 +87,10 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   }, [stage, jumpTo]);
   // 2026-12-14 (owner, layout only) — on a phone the form is filled one small step at a time.
   const phone = useTcPhone();
-  const pSteps = tplOn ? ttPhoneSteps(tpl) : tcPhoneSteps(isSrm);
+  const pSteps = pf ? [["paper", "Trial record"]] : tplOn ? ttPhoneSteps(tpl) : tcPhoneSteps(isSrm);   // paper format: ONE scrolling page
   const [pStep, setPStep] = useState(0);
   const sid = phone ? pSteps[pStep][0] : null;
-  const ph = (...ids) => (phone && !ids.includes(sid) ? { display: "none" } : undefined);
+  const ph = (...ids) => (phone && !pf && !ids.includes(sid) ? { display: "none" } : undefined);
   const goStep = (i) => { setPStep(tcClampStep(i, pSteps.length)); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
   const goStepId = (id) => { const i = pSteps.findIndex((x) => x[0] === id); if (i >= 0) goStep(i); };
   const [coOpen, setCoOpen] = useState(false);
@@ -105,6 +111,10 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [S, setS] = useState(null);
   useEffect(() => { if (isSrm) import("./SrmCertFields.jsx").then(setS, NoBanner); }, [isSrm]);
   const SrmCertFields = S ? S.SrmCertFields : NoBanner;
+  // 2027-01-02: the paper-format form loads on demand (TcPaperFields.jsx), only when the BOM has one.
+  const [P, setP] = useState(null);
+  useEffect(() => { if (pf) import("./TcPaperFields.jsx").then(setP, NoBanner); }, [pf]);
+  const TcPaperFields = P ? P.TcPaperFields : NoBanner;
   useEffect(() => (easy ? easy.mount(ezApi) : undefined), [easy]);
   useEffect(() => { if (easy) easy.save(ezApi.current); }, [easy, cert]);
   useEffect(() => { if (E) E.focusStep(ezApi.current); }, [E, pStep, stage, gate]);
@@ -321,14 +331,14 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     </div>
   );
 
-  const fills = phone && tplOn ? ttStepFills(cert, tpl) : phone ? tcStepFills({ cert, isSrm, frqFields: TC_FRQ_FIELDS, timingFields: TC_TIMING_FIELDS, checkpoints: TRIAL_CHECKPOINTS }) : null;
+  const fills = phone && pf ? { paper: pfFill(cert, pf) } : phone && tplOn ? ttStepFills(cert, tpl) : phone ? tcStepFills({ cert, isSrm, frqFields: TC_FRQ_FIELDS, timingFields: TC_TIMING_FIELDS, checkpoints: TRIAL_CHECKPOINTS }) : null;
   const phoneSpeed = sid && sid.startsWith("speed") ? sid : "speed1";
   const coHas = !!(cert.checkByName || cert.checkBySignature || cert.helper2Name || cert.helper2Signature);
   const coHide = phone && !coOpen && !coHas ? { display: "none" } : undefined;
 
   const renderEdit = () => (
     <>
-      {phone && <TcPhoneStepBar steps={pSteps} step={pStep} fills={fills} onPick={goStep} />}
+      {phone && !pf && <TcPhoneStepBar steps={pSteps} step={pStep} fills={fills} onPick={goStep} />}
       {E && <E.TcDraftBar a={ezApi.current} />}
       {isSrm && draftBar && (
         <div data-srm-draft className="rounded-lg border border-slate-200 bg-white px-4 py-2 flex items-center gap-3 text-[12px] text-slate-700">
@@ -341,8 +351,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         <SrmCertFields machine={machine} cert={cert} upd={upd} medians={medians} last={peers[0] || null} phoneStep={sid}
                        copiedFrom={copiedFrom} onCopy={copyLast} onMarkAllOk={(id) => srmUpdate((prev) => srmMarkAllOk(prev, id))} />
       )}
+      {!isSrm && pf && <TcPaperFields machine={machine} cert={cert} upd={upd} fmt={pf} phone={phone} />}
       {!isSrm && tplOn && <TcTemplateFields machine={machine} cert={cert} upd={upd} tpl={tpl} phone={phone} sid={sid} ph={ph} />}
-      {!isSrm && !tplOn && (<>
+      {!isSrm && !tplOn && !pf && (<>
       <section className={TC_CARD} style={ph("details")}>
         <TcSectionHead title="Machine & Trial Details" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -488,7 +499,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       </section>
       </>)}
 
-      {(!phone || sid === "sign") && renderReason()}
+      {(!phone || pf || sid === "sign") && renderReason()}
 
       <section className={TC_CARD} style={ph("sign")}>
         <TcSectionHead title="Sign-off" />
@@ -578,7 +589,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-black text-slate-900">Machine Trial Certificate</div>
             <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-              {machine.bomKey}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · Trial → Ready{isSrm ? " · SRM form" : ""}
+              {machine.bomKey}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · Trial → Ready{isSrm ? " · SRM form" : ""}{pf ? " · Paper format" : ""}
             </div>
           </div>
           <TcStepper active={stage === "edit" ? 0 : 1} />
