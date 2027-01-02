@@ -9,7 +9,7 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, releaseMachineHold as machineReleaseHold, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
-import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js"; const loadFast = () => import("./fastSave.js"); const runPendingSaves = (t) => (t && t.together ? loadFast().then((f) => f.runSaves(t, runPendingSavesOneByOne), () => runPendingSavesOneByOne(t)) : runPendingSavesOneByOne(t));   // 2027-01-01 (owner 16:08): a list marked together (a first send) saves at the same time (fastSave.js); else one by one as before   // 2027-01-01 (owner 16:08): fast buttons (fastSave.js, own chunk) — same rows, saved sooner (signature id read once per user; card accepted at once)
+import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js"; const loadFast = () => import("./fastSave.js"); const runPendingSaves = (t) => (t && t.together ? loadFast().then((f) => f.runSaves(t, runPendingSavesOneByOne), () => runPendingSavesOneByOne(t)) : runPendingSavesOneByOne(t)); const loadOneSave = () => import("./oneSave.js");   // 2027-01-01 (owner 16:08): a list marked together (a first send) saves at the same time (fastSave.js); else one by one as before   // 2027-01-01 (owner 16:08): fast buttons (fastSave.js, own chunk) — same rows, saved sooner (signature id read once per user; card accepted at once)   // 2027-01-01 (owner 16:08, migration 125): ONE server call for Accept / Finish & Transfer (oneSave.js, own chunk); function missing → the old request-by-request path
 import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, READY_ACCEPT_DENIED_TEXT, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves as runPendingSavesOneByOne, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration, isAcceptOverdue } from "../../utils/handoverLogic.js";
 import { createResponse, fetchResponsesForHandover } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
@@ -304,7 +304,7 @@ export function createMachineTrackerHandlers(shell) {
     return out;
   };
 
-  const finishTransferInner = async (guard, {
+  const finishTransferInner = async (guard, finishArgs) => { const {   // 2027-01-01 (migration 125): args kept whole so a missing one-call function can re-run the old path
     machineId, fromDepartment, toDepartment,
     expectedDurationMinutes, actualDurationMinutes, overrunNarration,
     // Phase B — optional checklist attached at Finish time.
@@ -329,7 +329,7 @@ export function createMachineTrackerHandlers(shell) {
     // of it (kept on the open popup). A retry of an attempted send first
     // looks for the hand-over the earlier attempt may have committed.
     sendKey = null, onStarted = null,   // onStarted: 2027-01-01 (owner 16:08) fast buttons — called once every check on this device passed, before the first database call
-  }) => {
+  } = finishArgs;
     if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!canFinishTransfer(authCanDo)) return { success: false, error: "You do not have permission to finish and transfer (Machines → Finish & Transfer)." };
     const machine = machineLog.find((m) => sameId(m.id, machineId));
@@ -380,7 +380,7 @@ export function createMachineTrackerHandlers(shell) {
     // though our optimistic copy still shows it free. A fresh single-row read
     // catches that before we create a duplicate handover. Null (local mode or
     // read error) falls through to the optimistic check above.
-    const lockState = await fetchMachineLockState(machineId);
+    const oneSave = !retryOfSend && !adopt && isSupabaseEnabled() ? await loadOneSave().then((m) => (m.oneSaveReady("finish") ? m : null), () => null) : null; const lockState = oneSave ? null : await fetchMachineLockState(machineId);   // 2027-01-01 (migration 125): a first send goes in ONE call (this lock check runs inside it)
     if (lockState && lockState.pendingHandoverId) {
       transferringRef.current.delete(machineId);
       return { success: false, error: "Another operator just moved this machine. Refresh to see its current stage." };
@@ -411,7 +411,7 @@ export function createMachineTrackerHandlers(shell) {
     // otherwise we rely on the inline SVG snapshot. Both are stored on the
     // handover row either way (one of _id / _svg is enough; usually both).
     let mainSigId = null;
-    if (mainEmployeeId && mainEmployeeId === currentUser.id && mainEmployeeSignatureSvg) {
+    if (!oneSave && mainEmployeeId && mainEmployeeId === currentUser.id && mainEmployeeSignatureSvg) {   // 2027-01-01 (migration 125): the one call saves it
       try {
         const sr = await saveMySignature(currentUser.id, mainEmployeeSignatureSvg);
         if (sr && sr.success && sr.signature) mainSigId = sr.signature.id || null; if (mainSigId) loadFast().then((f) => f.mtSigIdCache.remember(currentUser.id, mainSigId)).catch(() => {});   // 2027-01-01: the cached id follows a new save
@@ -456,7 +456,7 @@ export function createMachineTrackerHandlers(shell) {
       if (!isAdmin) return { success: false, error: "Only an admin can assign an Acting Main Employee." };
       if (actingMainEmployeeId !== mainEmployeeId) return { success: false, error: "The Acting Main Employee must be the Main Employee who signs." };
     }
-
+    if (oneSave) { const one = await oneSave.finishOneSave({ ...finishArgs, shell, machine, adoptMatch, payload, workedBySnapshot, safeWorkedBy, waAlertTime }); if (!one.missing) return one.result; transferringRef.current.delete(machineId); guard.added = false; return finishTransferInner(guard, { ...finishArgs, onStarted: null }); }   // 2027-01-01 (owner 16:08, migration 125): ONE server call — hand-over + machine link + audit rows + checklist + owed jobs in one transaction (oneSave.js); function missing → this send re-runs on the old path below
     // 2026-12-06 (weak-wifi safety) — idempotent create. A retry of an
     // attempted send looks first (fresh DB read) and adopts its own pending
     // hand-over; a read error refuses rather than risk a second row. A create
@@ -905,7 +905,7 @@ export function createMachineTrackerHandlers(shell) {
     // Who received the machine: the selected employees, else the logged-in user.
     const acceptedByName = otherAcceptor ? (handover.acceptedByName || "another user") : ((acceptedByTeamSnapshot ? acceptedByTeamSnapshot.map((t) => t.name).join(", ") : "")
       || currentUser.fullName || currentUser.username || "");
-    const undoFast = !resumeAccept && typeof onStarted === "function" ? await loadFast().then((f) => f.startOptimisticAccept({ handover, machine, setHandovers, setMachineLog, onStarted, acceptedBy: currentUser.id, acceptedByName, signatureSvg, team: acceptedByTeamSnapshot }), () => null) : null;   // 2027-01-01 (owner 16:08): card accepted at once, sheet closes; put back if refused (chunk not loadable → the old waiting sheet)
+    const undoFast = !resumeAccept && typeof onStarted === "function" ? await loadFast().then((f) => f.startOptimisticAccept({ handover, machine, setHandovers, setMachineLog, onStarted, acceptedBy: currentUser.id, acceptedByName, signatureSvg, team: acceptedByTeamSnapshot }), () => null) : null;   if (!resumeAccept && isSupabaseEnabled()) { const one = await loadOneSave().then((m) => m.acceptOneSave({ handoverId, pendingItemsToRaise, checklistTemplate, checklistAnswers, stage, department, signatureSvg, holdReason, shell, handover, machine, undoFast, storedSigId, acceptedByTeamSnapshot, acceptedByName }), () => ({ missing: true })); if (!one.missing) return one.result; }   // 2027-01-01 (owner 16:08): card accepted at once, sheet closes; put back if refused (chunk not loadable → the old waiting sheet)   // 2027-01-01 (owner 16:08, migration 125): ONE call — accept + move + audit + jobs + checklist + rating (oneSave.js); function missing → the old path below
     const accRes = resumeAccept
       ? { success: true, handover }
       : await handoverAccept(handoverId, {

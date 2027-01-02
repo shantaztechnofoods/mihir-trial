@@ -1109,6 +1109,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`fastAcceptAnswer`, `fastFinishAnswer`; Finish keeps the same send key). The stored signature id is read once per user
   (`mtSigIdCache`), a first send / first accept saves its follow-up rows together (`runPendingSaves` with `together`), and the
   Take from rack chunk and `fastSave.js` (own chunk) are prefetched on idle. Accept into Ready and a resume ("Accept again") keep the old waiting sheet. Same rows, rules, audit.
+* **One server call — Accept and Finish & Transfer** (owner 2027-01-01 16:08 part 2, migration 125; `oneSave.js`, own chunk):
+  a first send (`finishOneSave` → `mt_finish_transfer_v1`) and a fresh accept (`acceptOneSave` → `mt_accept_handover_v1`) save
+  hand-over + machine link / move + history + signature + checklist + pending jobs + rating + audit rows in ONE request and ONE
+  transaction (was 6–10). SECURITY INVOKER: the caller's RLS / triggers / CHECKs decide as before (Production Head per role row, 124).
+  Refused follow-up rows → the same "tap to retry" / red "not saved"; function missing → the old path (remembered, `oneSaveReady`);
+  a retry of an attempted send and "Accept again" keep the old idempotent path. Tests: `tests/mtOneSaveRpc.test.mjs`, `tests/db/125_mt_one_save_rpc_tests.sql`.
 * **Take from rack — receiving department** (owner 2027-01-01 09:43 + 09:51, migration 119): any login of the hand-over's
   `toDepartment` (normally Mechanical — staff and heads, `users.departments` + Accept machine) sees a big **Take from rack** button on
   its "On the rack for you" card (`data-dept-take`, `DeptTakeButton`) and, when it also sees the Rack View, on the assembled crate

@@ -450,3 +450,6 @@ export function parseFitPendingPartResult(data) {
     stockAfter: num(r.stock_after), fittedTotal: num(r.fitted_total), fittableLeft: num(r.fittable_left),
   };
 }
+
+// 2027-01-01 (owner 16:08, migration 125): the same row shapes for the one-call Accept / Finish & Transfer (machine-tracker/oneSave.js).
+export { toRow as pendingItemToRow, fromRow as pendingItemFromRow };

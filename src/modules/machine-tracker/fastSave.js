@@ -125,3 +125,8 @@ export async function runSaves(tasks, runOneByOne) {
   }
   return { ok: failed.length === 0, failed };
 }
+
+// 2027-01-01 (owner 16:08, migration 125) — this chunk is prefetched on idle by the Machine Tracker page; it fetches the
+// one-call save code (oneSave.js, own chunk) in turn, so the first Accept / Finish & Transfer does not wait for it.
+export const loadOneSave = () => import("./oneSave.js");
+try { const t = setTimeout(() => { loadOneSave().catch(() => {}); }, 1500); if (t && typeof t.unref === "function") t.unref(); } catch { /* prefetch only */ }
