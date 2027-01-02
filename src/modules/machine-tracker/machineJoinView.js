@@ -137,3 +137,35 @@ export function joinedPhotoCols(n) {
   const k = Math.floor(Number(n) || 0);
   return Math.max(1, Math.min(k, TRIAL_GROUP_MAX));
 }
+
+/**
+ * 2027-01-02 (owner 14:35 "वो थोड़ा सॉर्ट करके एक ही बॉक्स के अंदर ... नीचे उसका डिटेल बटन वो सब अच्छे से ऑर्गेनाइज्ड हो"): the small
+ * status chip on a joined card's member row. { tone, text }: on hold → "On hold"; dispatched / Ready; late / near the limit
+ * from the department timer (ring = deptTimerOf(m), optional); otherwise the department. Pure.
+ */
+export function joinedMemberChip(m, ring = null) {
+  if (!m) return { tone: "plain", text: "" };
+  if (m.holdActive) return { tone: "hold", text: "On hold" };
+  if (isDispatched(m)) return { tone: "done", text: "Dispatched" };
+  if (isDone(m)) return { tone: "done", text: "Ready" };
+  const d = deptOf(m) || "Production";
+  if (m.pendingHandoverId) return { tone: "plain", text: `To ${d}` };
+  if (ring && ring.level >= 100) return { tone: "late", text: `Late · ${d}` };
+  if (ring && ring.level >= 80) return { tone: "near", text: `Near limit · ${d}` };
+  return { tone: "plain", text: d };
+}
+
+/**
+ * 2027-01-02 (review low on #778): the joined card's "Finish → Ready" wait line said "Waits for M-10 (Mechanical) to be
+ * accepted in Trial" for a member still in another department, and "(on hold) to be accepted" for a held member that IS
+ * in Trial. Now each member says what it really waits for. `waitFor` = the members not yet ready. Pure.
+ */
+export function joinedWaitText(waitFor) {
+  const parts = (waitFor || []).filter(Boolean).map((m) => {
+    const key = m.bomKey || "Machine";
+    if (m.holdActive) return `${key} (on hold — take it off hold)`;
+    if (deptOf(m) === "Trial" && !trialGroupSentToReady(m)) return `${key} (to be accepted in Trial)`;
+    return `${key} (now in ${joinedWhere(m).replace(/^in /, "")} — must reach Trial)`;
+  });
+  return parts.length ? `One Trial Certificate for all. Waits for ${parts.join(", ")}.` : "";
+}

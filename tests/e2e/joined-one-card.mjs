@@ -58,7 +58,13 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
     ok(tag + "the single Ready machine stays its own card", await p.locator('[data-mt-group] [data-mt-mid="43"]').count() === 0 && await p.locator('[data-mt-mid="43"]').count() >= 1);
     ok(tag + "header step bar shows; repeated member step bars rest", await g.locator("[data-mt-group-stepper]").count() === 1
       && await g.locator(".mjg-member .mt-card-stages").evaluateAll((els) => els.length > 0 && els.every((e) => getComputedStyle(e).display === "none")));
-    const disp = await g.locator(".mjg-member").evaluateAll((els) => els.map((e) => [...e.querySelectorAll("button")].some((x) => /Dispatch/.test(x.textContent) && x.getClientRects().length)));
+    // 2027-01-02 (owner 14:35): on a phone each member's full card opens from its row (one at a time) — open each, then look
+    const disp = [];
+    for (const mem of await g.locator(".mjg-member").all()) {
+      const row = mem.locator("[data-mt-group-row]");
+      if (await row.count() && (await row.getAttribute("aria-expanded")) !== "true") { await row.click(); await p.waitForTimeout(250); }
+      disp.push(await mem.evaluate((e) => [...e.querySelectorAll("button")].some((x) => /Dispatch/.test(x.textContent) && x.getClientRects().length)));
+    }
     ok(tag + "each member keeps its own Dispatch button", disp.length === 2 && disp.every(Boolean), JSON.stringify(disp));
     ok(tag + "header text 12 px or larger", (await smallText(p, '[data-mt-group="g5"] .mjg-head')).length === 0);
     ok(tag + "no horizontal scroll", await noHScroll(p));
@@ -77,6 +83,8 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
     ok(tag + "each member keeps its own Accept into Trial", await g.locator('[data-staff-accept="h1"]').count() === 1 && await g.locator('[data-staff-accept="h2"]').count() === 1);
     ok(tag + "the single machine stays its own card with Accept", await sec.locator('[data-staff-accept="h3"]').count() === 1 && await p.locator('[data-mt-group] [data-staff-accept="h3"]').count() === 0);
     ok(tag + "no Finish → Ready on an accept card", await g.locator("[data-mt-group-finish]").count() === 0);
+    { const row = g.locator('.mjg-member:has([data-staff-accept="h2"]) [data-mt-group-row]');   // 2027-01-02 (owner 14:35): phone — open its row first
+      if (await row.count()) { await row.click(); await p.waitForTimeout(250); } }
     await g.locator('[data-staff-accept="h2"]').scrollIntoViewIfNeeded().catch(() => {});
     const bb = await g.locator('[data-staff-accept="h2"]').boundingBox().catch(() => null);
     ok(tag + "member Accept is 44 px or taller", !!bb && bb.height >= 44, JSON.stringify(bb));
