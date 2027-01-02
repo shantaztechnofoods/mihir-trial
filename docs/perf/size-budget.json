@@ -556,6 +556,11 @@
    "raw": 13880,
    "gz": 4124
   },
+  "src/modules/dashboard/OwnerBrief.jsx": {
+   "kind": "page",
+   "raw": 6904,
+   "gz": 3532
+  },
   "src/modules/dashboard/line3d.js": {
    "kind": "page",
    "raw": 35364,

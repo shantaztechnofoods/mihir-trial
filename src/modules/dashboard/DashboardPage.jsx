@@ -7,7 +7,7 @@
 // counts, Critical Stock, Pending PO Approvals, Materials Blocking, Active Machines with Update, Recent
 // Movements, + New PO). Every count is read from ONE selector (dashCounts.js dashboardCounts), so no two
 // places on the page can disagree.
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from "react";
 import { Hourglass, Boxes, AlertOctagon, AlertTriangle, Wallet, Cog, CircleCheckBig, ClipboardList, PhoneCall, Clock, AlertCircle, ChevronRight, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight } from "lucide-react";
 import { Glyph } from "../../shared/components/LeadIcon.jsx";
 import { formatDuration } from "../../utils/handoverLogic.js";
@@ -24,7 +24,12 @@ import Count from "../../shared/ui/Count.jsx";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { ProductionLinePanel, useMinuteNow } from "./ProductionLinePanel.jsx";
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
-import { OwnerBrief } from "./OwnerBrief.jsx";
+import { readBriefCollapsed } from "../../utils/ownerBrief.js";
+import { importWithReload } from "../../utils/lazyImport.js";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
+// 2027-01-02 (speed guard): the Owner Brief is Admin / Super Admin only, so it loads on demand (its own chunk) and the
+// Dashboard chunk stays inside its size budget. While it loads, a same-size quiet box holds its place (no layout shift).
+const OwnerBrief = lazy(() => importWithReload(() => import("./OwnerBrief.jsx")).then((m) => ({ default: m.OwnerBrief })));
 import { adminFold, useAdminPhone } from "../../shared/ui/AdminFold.jsx";   // 2027-01-02 (owner 11:41): admin phone folds
 import { safeList } from "../../utils/safeList.js";
 import { FestiveLayer } from "../../shared/festive/FestiveLayer.jsx";
@@ -33,6 +38,7 @@ import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import "./dashboard.css";
 import "./dashboard-v2.css";
 import "./dash-admin-phone.css";
+import "./owner-brief-wait.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
 // Animate an integer from 0 → target with an ease-out curve. Non-numeric values
@@ -301,9 +307,13 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
            Production line stays the first block inside it (e2e dashboard-line). ── */}
       {ownerBriefUid && (
         <div className="dash-brief-wrap" {...rv(1)}>
+          <SafeBoundary name="owner-brief" label="the Owner Brief" render={() => (
+          <Suspense fallback={<section className="ob-card ob-wait" data-ob-wait={readBriefCollapsed(ownerBriefUid) ? "folded" : "open"} aria-busy="true" aria-label="Owner Brief loading" />}>
           <OwnerBrief uid={ownerBriefUid} items={items} pos={pos} machineLog={machineLog} handovers={handovers}
             pendingHandoverItems={pendingHandoverItems} settings={settings} fmtMoney={fmtVal} canOpen={canOpen} go={go} onOpenMachines={onOpenMachines}
             lateOverview={lateOverview} history={history} readyToday={c.readyTodayList} />
+          </Suspense>
+          )} />
         </div>
       )}
 

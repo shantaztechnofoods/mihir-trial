@@ -24,6 +24,7 @@
   "shared": [
     "shared/components/DataHealthPanel.jsx",
     "shared/components/LeadIcon.jsx",
+    "shared/components/SafeBoundary.jsx",
     "shared/festive/FestiveLayer.jsx",
     "shared/festive/festivals.js",
     "shared/format.js",
@@ -39,6 +40,7 @@
     "utils": [
       "utils/departmentHeads.js",
       "utils/handoverLogic.js",
+      "utils/lazyImport.js",
       "utils/ownerBrief.js",
       "utils/ownerDept.js",
       "utils/rackSlots.js",
