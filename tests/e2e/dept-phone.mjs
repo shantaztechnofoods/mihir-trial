@@ -134,6 +134,8 @@ for (const [user, pass, who] of [["mech", "mech123", "worker"], ["mhead", "mhead
     ok(t + "Remarks / Problems on the held card: the hold with who + when, and the work owed", /On hold: Waiting for motor/.test(pieces.held) && /Ramesh \(Mechanical\)/.test(pieces.held) && /1h ago/.test(pieces.held) && /Fit the side cover/.test(pieces.held), pieces.held);
     ok(t + "Remarks / Problems on HKM15-001: the problem Trial raised, who + when", /Problem: Belt guard rattles/.test(pieces.fault) && /Mahesh \(Trial\)/.test(pieces.fault) && /from Trial/.test(pieces.fault) && /3h ago/.test(pieces.fault), pieces.fault);
     // the sheet opens from the remarks, without hunting
+    // 2027-01-02 (owner 14:42, compact card): "Open details" now sits behind the card's More row — one extra tap
+    if (await p.locator('[data-dpx-more="2"]').isVisible().catch(() => false)) { await tap(p, '[data-dpx-more="2"]'); await waitIdle(p); }
     await reset(p); await tap(p, '[data-dpx-remarks-open="2"]');
     const sheet = await p.locator(".modal-backdrop").first().waitFor({ state: "visible", timeout: 4000 }).then(() => true).catch(() => false);
     ok(t + "Open details → the machine's Pending jobs sheet", sheet && /Waiting for motor/.test(await p.locator(".modal-backdrop").first().innerText().catch(() => "")));

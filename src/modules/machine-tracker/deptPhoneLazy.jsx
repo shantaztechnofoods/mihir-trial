@@ -19,17 +19,26 @@ let ModS = null;
 loadS().then((m) => { ModS = m; }).catch(() => null);
 for (const n of ["RackJump", "CrateStart", "RackBadge"]) LAZY[n] = lazy(() => (ModS ? Promise.resolve(ModS) : importWithReload(loadS)).then((m) => ({ default: m[n] })));
 
+// 2027-01-02 (owner 14:42): the work card's More row + the Pending jobs drawer (DeptPhoneMore.jsx), own chunk, same early download
+const loadM = () => import("./DeptPhoneMore.jsx");
+let ModM = null;
+loadM().then((m) => { ModM = m; }).catch(() => null);
+for (const n of ["DeptCardMore", "DeptJobsDrawer"]) LAZY[n] = lazy(() => (ModM ? Promise.resolve(ModM) : importWithReload(loadM)).then((m) => ({ default: m[n] })));
+
 function piece(name, fallback = null) {
   return function DeptPiece(props) {
-    const [C] = useState(() => (Mod && Mod[name]) || (ModS && ModS[name]) || LAZY[name]);   // chosen once per mount: never remounts mid-visit
+    const [C] = useState(() => (Mod && Mod[name]) || (ModS && ModS[name]) || (ModM && ModM[name]) || LAZY[name]);   // chosen once per mount: never remounts mid-visit
     return <SafeBoundary name={`dept-phone-${name}`} label="this part"><Suspense fallback={fallback}><C {...props} /></Suspense></SafeBoundary>;
   };
 }
 // phone-only placeholder with the tiles' height (the real tiles replace it in place); hidden on a laptop like them
 const TilesHold = <div className="dpx-hold" aria-hidden="true"><style>{"@media(max-width:767px){.dpx-hold{height:68px;order:1}}"}</style></div>;
 export const DeptTilesLazy = piece("DeptTiles", TilesHold);
-export const DeptCardHeadLazy = piece("DeptCardHead");
+const CardHeadOnly = piece("DeptCardHead");
+const CardMore = piece("DeptCardMore");
+export const DeptCardHeadLazy = (props) => <><CardHeadOnly {...props} />{props.kind === "work" && <CardMore mid={props.mid} />}</>;   // 2027-01-02 (owner 14:42): + the compact work card's More row
 export const DeptRemarksLazy = piece("DeptRemarks");
+export const DeptJobsDrawerLazy = piece("DeptJobsDrawer");   // Pending jobs → left menu entry + drawer on a department phone
 export const deptPhoneReady = () => pending;
 export const RackJumpLazy = piece("RackJump");   // 2027-01-01 (owner 11:05): the first-screen Start assembly cards are gone — a Go to rack line instead
 export const CrateStartLazy = piece("CrateStart");   // Start assembly ON the rack crate

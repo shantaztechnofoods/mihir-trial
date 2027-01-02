@@ -1,0 +1,63 @@
+/* src/modules/machine-tracker/deptPhoneMore.css — loaded with DeptPhoneMore.jsx (own chunk). */
+/* ── 2027-01-02 (owner 2027-01-01 ~11:00–12:00, repeated 2027-01-02 14:42: "कम स्क्रॉल, पूरी जानकारी, यूज़र के लिए आसान").
+   Department worker / head on a phone only (.wu-staff[data-now-step] is the department board; Admin and Production
+   Head never carry it) — a laptop / tablet keeps today's layout. DISPLAY ONLY: nothing is removed, every action is
+   one extra tap away (More row / left-menu Pending jobs). ── */
+.dpx-more, .dpx-jobs-ctl { display: none; }
+@media (max-width: 767px) {
+  /* (1) Pending jobs for your department: a drawer from the left menu, not a block on the home page */
+  .wu-staff[data-now-step] [data-staff-section][data-dpx-jobs=""] { display: none !important; }
+  .wu-staff[data-now-step] [data-staff-section][data-dpx-jobs="open"] {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 45; width: min(92vw, 440px); margin: 0 !important;
+    overflow-y: auto; overscroll-behavior: contain; background: var(--bg, #f8fafc);
+    padding: 0 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 0 0 100vmax rgba(15, 23, 42, .45), 8px 0 24px rgba(15, 23, 42, .18);
+    animation: dpx-drawer-in 180ms cubic-bezier(.2, .8, .2, 1);
+  }
+  .wu-staff[data-now-step] [data-dpx-jobs="open"] > .wu-section-head { position: sticky; top: 0; z-index: 1; margin: 0 -12px 8px; padding: 14px 64px 10px 12px; background: var(--bg, #f8fafc); border-bottom: 1px solid #e5e7eb; }
+  .wu-staff[data-now-step] [data-dpx-jobs="open"] > .wu-section-head .wu-section-hint { display: none; }
+  .wu-staff[data-now-step] [data-dpx-jobs="open"] > .dpx-jobs-ctl { display: block; }
+  .dpx-jobs-close { position: fixed; top: 8px; left: calc(min(92vw, 440px) - 52px); z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: #fff; border: 1px solid #e5e7eb; color: #111827; touch-action: manipulation; }
+  .dpx-jobs-close:active { transform: scale(.97); }
+
+  /* (2) the "Your head sends it from the rack" note: a small status chip, not a text block */
+  [data-mt-rack-section] [data-rack-head-note] {   /* only a department login sees this note (a head / admin has Send off rack) */
+    display: inline-flex; align-items: center; width: fit-content; max-width: 100%; min-height: 24px; margin-top: 6px !important;
+    padding: 2px 10px; border-radius: 999px; background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155 !important;
+    font-size: 12px !important; line-height: 1.25; font-weight: 700 !important;
+  }
+
+  /* (4) less vertical space: no helper sentence under each heading, no empty "To accept" block (its tile says 0) */
+  .wu-staff[data-now-step] [data-staff-section] > .wu-section-head .wu-section-hint { display: none; }
+  .wu-staff[data-now-step] [data-staff-section="To accept"]:has(> .wu-empty) { display: none; }
+
+  /* (3) compact work card: name + serial on one line, a small state chip, the ONE main action, then More */
+  .wu-card[data-dpx-compact] { gap: 10px; }
+  .wu-card[data-dpx-compact] > .dpx-state { min-height: 24px; padding: 2px 10px 2px 2px; margin: 0; gap: 6px; font-size: 13px; }
+  .wu-card[data-dpx-compact] > .dpx-state .dpx-state-ic { width: 20px; height: 20px; }
+  .wu-card[data-dpx-compact] > .dpx-state .dpx-state-ic svg { width: 13px; height: 13px; }
+  .wu-card[data-dpx-compact] .wu-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wu-card[data-dpx-compact]:not([data-dpx-open]) .wu-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wu-card[data-dpx-compact]:not([data-dpx-open]) :is(.wu-line, .mt-jobs-row, .mtx-sec-row, .wu-held) { display: none !important; }
+  .wu-card[data-dpx-compact]:not([data-dpx-open]) .dpx-rem { border: 0; background: transparent; margin: 0; }
+  .wu-card[data-dpx-compact]:not([data-dpx-open]) :is(.dpx-rem-head, .dpx-rem-all, .dpx-rem-row:not(:first-child)) { display: none; }
+  .wu-card[data-dpx-compact]:not([data-dpx-open]) .dpx-rem-list { padding: 0; }
+  .wu-card[data-dpx-compact]:not([data-dpx-open]) .dpx-rem-row { padding: 0; }
+  .wu-card[data-dpx-compact]:not([data-dpx-open]) .dpx-rem-what { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wu-card[data-dpx-compact] .dpx-more {
+    order: 9; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin: -2px 0 0;
+    border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; color: #1f2937; font-size: 15px; font-weight: 700;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .wu-card[data-dpx-compact] .dpx-more[hidden] { display: none; }
+  .wu-card[data-dpx-compact] .dpx-more:active { transform: scale(.97); }
+  .wu-card[data-dpx-compact] .dpx-more:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .dpx-more-n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #e5e7eb; color: #111827; font-size: 12px; line-height: 22px; text-align: center; }
+  .dpx-more-ic { transition: transform 150ms ease; }
+  .dpx-more[aria-expanded="true"] .dpx-more-ic { transform: rotate(180deg); }
+}
+@keyframes dpx-drawer-in { from { transform: translateX(-24px); opacity: .6; } to { transform: none; opacity: 1; } }
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .wu-staff[data-now-step] [data-staff-section][data-dpx-jobs="open"] { animation: none; }
+  .dpx-more-ic, .dpx-more:active, .dpx-jobs-close:active { transition: none; transform: none; }
+}

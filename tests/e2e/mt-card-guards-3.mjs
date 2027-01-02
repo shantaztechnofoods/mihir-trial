@@ -98,7 +98,12 @@ for (const [W, H] of [[390, 844], [768, 1024], [1366, 900], [1920, 1080]]) {
     for (let i = 0; i < nCards; i++) {
       const c = p.locator(sel).nth(i);
       await c.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(110);
-      cards.push(await c.evaluate((card, src) => {
+      cards.push(await c.evaluate(async (card, src) => {
+        // 2027-01-02 (owner 14:42, department phone compact card): secondary actions sit behind the card's "More" row —
+        // open it first, so "no card button is hidden" still proves every action is there (one extra tap) and the
+        // overlap / inside-card / 44 px checks run on the opened card too
+        const more = card.querySelector(".dpx-more");
+        if (more && more.getAttribute("aria-expanded") === "false" && more.getBoundingClientRect().height > 0) { more.click(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
         const probe = eval(`(${src})`);
         const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 1 && r.height > 1 && cs.visibility !== "hidden" && cs.display !== "none"; };
         const all = [...card.querySelectorAll("button")];
@@ -111,7 +116,9 @@ for (const [W, H] of [[390, 844], [768, 1024], [1366, 900], [1920, 1080]]) {
           mid: card.getAttribute("data-mt-mid"), h: Math.round(cr.height), overlaps: probe(card),
           short: shown.filter((e) => e.getBoundingClientRect().height < 44 && !e.closest(".mt-card-stages") && !e.hasAttribute("data-photo-3d") && !/3D/.test(e.innerText || "")).map((e) => `${(e.innerText || "").trim().slice(0, 20)}:${Math.round(e.getBoundingClientRect().height)}`),
           outside: shown.filter((e) => { const r = e.getBoundingClientRect(); return r.left < cr.left - 1 || r.right > cr.right + 1 || r.top < cr.top - 1 || r.bottom > cr.bottom + 1; }).map((e) => (e.innerText || "").trim().slice(0, 20)),
-          hidden: all.filter((e) => !vis(e) && !e.closest("[hidden], .sr-only")).length,
+          // a job row of the closed department-phone "Pending jobs" drawer (2027-01-02, owner 14:42) opens from the left menu
+          // (tests/e2e/dept-phone-simple.mjs checks its buttons there)
+          hidden: card.closest('[data-dpx-jobs=""]') ? 0 : all.filter((e) => !vis(e) && !e.closest("[hidden], .sr-only")).length,
           hasDel: !!del,
           delShares: !!del && acts.some((x) => x !== del && Math.abs(x.getBoundingClientRect().top - t.top) < t.height / 2),
           duringOld: [...card.querySelectorAll("button")].some((e) => /During-Work Checks/.test(e.innerText || "")),

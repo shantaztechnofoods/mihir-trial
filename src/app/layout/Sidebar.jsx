@@ -9,6 +9,8 @@ import { navItems } from "./navItems.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 // 2027-01-01 (owner 12:15): the Department switch loads only for a worker with 2+ departments (own chunk).
 const WorkDeptSwitch = React.lazy(() => import("./WorkDeptSwitch.jsx"));
+const DeptJobsEntry = React.lazy(() => import("./DeptJobsEntry.jsx"));   // 2027-01-02 (owner 14:42): Pending jobs in the left menu for a department phone login (drawn for nobody else; own tiny chunk)
+import { sameId } from "../../utils/sameId.js";
 
 // ─── SIDEBAR ─────────────────────────────────────────────────────────────────
 
@@ -219,6 +221,7 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
                   </>
                 )}
               </button>
+              {sameId(item.id, "machines") && <React.Suspense fallback={null}><DeptJobsEntry collapsed={collapsed} onGo={() => { go("machines"); onMobileClose(); }} /></React.Suspense>}
             </div>
           );
         })}

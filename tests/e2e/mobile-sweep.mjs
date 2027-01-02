@@ -80,6 +80,8 @@ for (const [w, h] of [[360, 640], [390, 844]]) {
   ok(`${w}: staff — no sideways scroll`, await noSideScroll(s.p));
   ok(`${w}: staff has no bottom tab bar (no "More")`, await s.p.locator(".mobile-tabbar").count() === 0);
   for (const sel of ["[data-my-dashboard-open]", "[data-staff-accept]", "[data-staff-issue]"]) {
+    // 2027-01-02 (owner 14:42, department phone compact card): Report Issue sits behind the card's "More" row — one tap opens it
+    await s.p.evaluate((sel) => { const b = document.querySelector(sel)?.closest(".wu-card")?.querySelector('.dpx-more[aria-expanded="false"]'); if (b && b.getBoundingClientRect().height > 0) b.click(); }, sel); await s.p.waitForTimeout(150);
     const r = await tappable(s.p, sel); ok(`${w}: staff ${sel} is tappable`, r === "ok", r);
   }
   await s.p.locator(".nav-menu-btn:visible").first().click(); await s.p.waitForTimeout(400);
