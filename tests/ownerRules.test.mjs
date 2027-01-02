@@ -719,7 +719,15 @@ test("No mistake may reach Live. Every change must pass the static safety check 
   assert.match(PY, /^ALWAYS = \["page-smoke"\]$/m);
   assert.match(PY, /if app and any\(s not in picked for s in ALWAYS\):\n\s+add\(ALWAYS,/);
   // 4. the rule is written down for every session to read
-  assert.match(readSrc("docs/OWNER-RULES.md"), /\| 51 \| No mistake may reach Live\..*never for Live\. \(2026-12-14\) \| locked \|/);
+  assert.match(readSrc("docs/OWNER-RULES.md"), /\| 51 \| No mistake may reach Live\..*never for Live\. Live needs ONE full test run \(ci \+ full `e2e`, never "e2e \(affected\)"\) green on the exact code promoted: either Trial main's own run, or the merged PR head's run when Trial main's tree hash equals that head's tree hash .*\(2026-12-14; one-run rule 2027-01-02 14:02\) \| locked \|/);
+  // 5. one full test run on the exact code (owner 2027-01-02 14:02). Behaviour: tests/permanentStandards.test.mjs "rule 51 one-run path".
+  const PL = readSrc("scripts/promote-to-live.sh");
+  assert.match(PL, /git -C "\$TRIAL_DIR" rev-parse "\$sha\^\{tree\}"/);
+  assert.match(PL, /\[\[ "\$mt" =~ \^\[0-9a-f\]\{40\}\$ && "\$mt" == "\$ht" \]\]/, "trees must be real hashes and equal");
+  assert.match(PL, /select\(\.name=="e2e" or \.name=="ci"\)/, "only the full e2e gate counts");
+  assert.match(PL, /PR_HEAD_E2E_NOT_GREEN/);
+  assert.match(PL, /e2e=completed\/success" && echo "\$r" \| grep -q "ci=completed\/success" && break/, "path (a), Trial main's own run, stays");
+  assert.match(readSrc("tests/permanentStandards.test.mjs"), /rule 51 one-run path: equal tree but the PR head's e2e is red → refuses/);
 });
 
 test("Every LIVE deployment needs the owner's separate, explicit approval for that one release: the promote script refuses unless LIVE_APPROVAL holds the owner's dated words and LIVE_APPROVAL_SHA is the exact Trial main commit approved; the protection is permanent (2026-12-21)", () => {
