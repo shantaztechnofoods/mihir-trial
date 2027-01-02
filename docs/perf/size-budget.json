@@ -751,6 +751,11 @@
    "raw": 6840,
    "gz": 3276
   },
+  "src/modules/machine-tracker/oneSave.js": {
+   "kind": "page",
+   "raw": 20149,
+   "gz": 7539
+  },
   "src/modules/machine-tracker/pullBackJobs.js": {
    "kind": "page",
    "raw": 2719,
@@ -955,6 +960,11 @@
    "kind": "page",
    "raw": 3532,
    "gz": 2341
+  },
+  "src/utils/imageResize.js": {
+   "kind": "page",
+   "raw": 3696,
+   "gz": 2322
   },
   "src/utils/scrollReveal.js": {
    "kind": "page",

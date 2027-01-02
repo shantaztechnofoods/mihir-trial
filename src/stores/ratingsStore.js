@@ -80,3 +80,6 @@ export async function overrideRating(id, { rating, reason, overriddenBy }) {
   }
   return { success: true };
 }
+
+// 2027-01-01 (owner 16:08, migration 125): the same row shapes for the one-call Accept / Finish & Transfer (machine-tracker/oneSave.js).
+export { toRow as ratingToRow, fromRow as ratingFromRow };
