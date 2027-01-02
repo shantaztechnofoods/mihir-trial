@@ -32,6 +32,7 @@ Report Center (KPIs, tables, department scoreboard, exports), the four printable
 | `combinedReport.js` | pure rules of the Combined report for joined machines (2027-01-02, owner 2027-01-01 09:59): members of a joined set, who may open it (Report Master), the PDF name — the small part the button needs |
 | `combinedReportBuild.js` | pure: what the Combined report prints — the joined Trial Certificate printed once (`combinedCertPlan`), the cover facts (`buildCombinedReport`); loads with the report |
 | `CombinedMachineReport.jsx` | the Combined Company / Customer report: one letterhead, the machines in the set, each machine's own report part (`groupPart`) on a new A4 page, the joined certificate once |
+| `joinedReportButtonLazy.jsx` | loads `JoinedReportButton.jsx` on demand (keeps the shared report chunk in budget) |
 | `JoinedReportButton.jsx` | the "Combined report" button in a joined machine's report viewer (Machine Tracker) and its full-screen sheet with Print / PDF; loads the report on demand |
 | `combinedReport.css` | Combined report layout + print rules (each part on a new page; the combined sheet prints alone) |
 
