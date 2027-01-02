@@ -44,6 +44,11 @@ for (const [user, pass, who, vp] of [["hasm", "hasm123", "Assembly head", { widt
   await fill.waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
   ok(tag + "Fill Rack is there and enabled (unchanged right: outward.bom)", await fill.count() === 1 && await fill.isEnabled());
   ok(tag + "the BOM-issue section is on the page", await p.locator("#mt-bom-section").count() === 1);
+  if (vp.width < 768 && who !== "Production Head") {
+    // phone, department login (owner 2027-01-02): its own work first — the card sits after the first machine's main button
+    const pos = await p.evaluate(() => { const s = document.querySelector("#mt-bom-section"); const w = document.querySelector("[data-staff-section='In your department']"); return s && w ? [Math.round(s.getBoundingClientRect().top), Math.round(w.getBoundingClientRect().top)] : null; });
+    ok(tag + "phone: Issue a BOM card comes after the department's own machines (still on the page)", !!pos && pos[0] > pos[1], JSON.stringify(pos));
+  }
   await fill.scrollIntoViewIfNeeded(); await fill.click(); await settle(p, 2000);
   await p.locator("#mt-bom-section [data-bom-loading]").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
   const sec = p.locator("#mt-bom-section");

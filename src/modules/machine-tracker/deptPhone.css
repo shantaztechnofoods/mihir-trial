@@ -98,3 +98,12 @@
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .dpx-tile, .dpx-tile:active { transition: none; transform: none; }
 }
+
+/* 2027-01-02 (owner 13:32, dead buttons #790): a department login that may issue a BOM (Assembly) now gets the
+   collapsed "Issue a BOM" card, so Fill Rack works. On a phone its own work comes first: the card moves to the END
+   of the page (same card, same buttons, still visible — never hidden), so the first machine's main button stays in
+   the first screen. [data-now-step] is set only on a department login's board (not admin / Production Head / Store).
+   A laptop keeps the card where it was. */
+@media (max-width: 767px) {
+  .mtf-flow.mtf-staff:has([data-now-step]) > #mt-bom-section { order: 99; }   /* after every staff block (mt-flow.css orders 30–95) */
+}
