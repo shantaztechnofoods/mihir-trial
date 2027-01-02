@@ -67,3 +67,12 @@ test("Outward / Machine Tracker: Escape closes the ⋮ BOM actions menu (outside
   assert.match(OUT, /const esc = \(e\) => \{ if \(e\.key === "Escape"\) setActionsKey\(null\); \};\s*document\.addEventListener\("keydown", esc\);/);
   assert.match(OUT, /document\.addEventListener\("mousedown", close\);/, "outside tap unchanged");
 });
+
+test("Phone, department login: the Issue a BOM card sits AFTER the department's own work (never hidden), laptop unchanged", () => {
+  const CSS = read("src/modules/machine-tracker/deptPhone.css");
+  const at = CSS.indexOf(".mtf-flow.mtf-staff:has([data-now-step]) > #mt-bom-section { order: 99; }");
+  assert.ok(at > 0, "order rule present");
+  const mq = CSS.lastIndexOf("@media (max-width: 767px) {", at);
+  assert.ok(mq > 0 && !/\n\}/.test(CSS.slice(mq, at)), "inside a phone-only media block (laptop keeps the card where it was)");
+  assert.doesNotMatch(CSS.slice(at - 200, at + 120), /#mt-bom-section[^{]*\{[^}]*display:\s*none/, "never hidden");
+});
