@@ -513,6 +513,9 @@ export default function UserManagementPage({ canDo }) {
   // behaves correctly too.
   const roleWorksOnFloor = (() => {
     if (form.role === "super_admin") return false;
+    // 2027-01-01 (migration 124): the Production Head may Accept / Finish & Transfer for EVERY department but has no department
+    // of his own — no department chips (a department would lock his view and his fits to it).
+    if (form.role === "Production Head") return false;
     const r = roles?.[form.role];
     const m = r?.actions?.machines;
     return !!(m && (m.finishTransfer || m.accept));

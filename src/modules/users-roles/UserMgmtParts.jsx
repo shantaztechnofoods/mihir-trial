@@ -12,7 +12,7 @@ const ROLE_HELP = {
   "Purchase Manager": "Makes purchase orders and receives goods.",
   "Store Manager": "Keeps the store: items, stock in and stock out.",
   Production: "Moves machines through the departments.",
-  "Production Head": "Leads production and sees every department.",
+  "Production Head": "Leads production, sees every department and can act for any department in Machine Tracker.",
   dept_staff: "Floor worker. Sees only the machines of one department.",
 };
 export function roleHelp(key, roles) {
