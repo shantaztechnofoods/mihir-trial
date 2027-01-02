@@ -15,11 +15,10 @@ import React from "react";
 import { CardStepper } from "./CardStepper.jsx";
 import { DISPLAY_STAGES, displayStageOf } from "../../shared/machineStages.js";
 import { inTrialAccepted, trialGroupSentToReady } from "./trialGroupRules.js";
-import { joinedWhere, joinedCardRows } from "./machineJoinView.js";
+import { joinedWhere, joinedCardRows, joinedPhotoCols } from "./machineJoinView.js";
 import { BomPhotoThumb } from "../bom/index.js";
 import { Machine3DButton } from "./Machine3DButton.jsx";
 import { TimeRing } from "./TimeRing.jsx";
-import { joinedPhotoCols } from "./machineJoinView.js";
 
 const deptOf = (m) => (m && (m.currentDepartment || m.stage)) || "";
 const name = (m, bomDefs) => String((m && (m.bomLabel || (bomDefs && bomDefs[m.bomKey] && bomDefs[m.bomKey].label))) || "").trim();
