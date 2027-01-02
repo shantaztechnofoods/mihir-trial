@@ -81,6 +81,14 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [actionsKey]);
+  // 2027-01-02 (owner 13:32, dead buttons audit): Escape closes the ⋮ BOM menu too (it stayed open over the
+  // buttons below it for a keyboard user; an outside tap still closes it, as before).
+  useEffect(() => {
+    if (!actionsKey) return undefined;
+    const esc = (e) => { if (e.key === "Escape") setActionsKey(null); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [actionsKey]);
   const [openBOM,       setOpenBOM]       = useState(null);
   const [activeSerial,  setActiveSerial]  = useState("");
   const [serialModal,   setSerialModal]   = useState(null); // bomKey waiting for S/N
