@@ -219,6 +219,7 @@ test("BOM editor renders: state pill, edit / standard / copy / undo / cancel / s
   const none = J.render(J.Bom.BomPaperFormat, { p: { ...common, bomKey: "D-1" } });
   assert.ok(none.includes("OFF · standard certificate") && none.includes("Use Khakhra paper format") && none.includes("Start a blank format"));
   assert.ok(none.includes("Copy the format from another BOM") && none.includes('value="M-20"'));
+  assert.ok(seed.includes("Preview"), "Preview button (owner 12:30)");
   // the Trial report tab still has today's builder, and the pill ignores the paper format
   const step = J.render(J.Step.BomTrialReportStep, { bomKey: "M-20", bom: { trialTemplate: { ...tpl, paper: P.pfKhakhraPreset() } }, bomDefs: {}, canEdit: true, onSave() {} });
   assert.ok(step.includes("Full standard form") && step.includes("Save trial report"));

@@ -7,7 +7,7 @@
 // Loaded on demand by BomTrialReport.jsx. The format is part of the BOM's trial template (trialTemplate.paper),
 // saved by the SAME "Save trial report" (handleSaveBomTrialTemplate → bom_save_trial_template, outward.editBOM,
 // audit bom_trial_template_updated) and shared by linked BOMs. Model: utils/trialPaperFormat.js.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   PF_AUTO, PF_CELL_TYPES, PF_MAX, PF_SEED_KEYS, pfAddCol, pfAddHeader, pfAddRow, pfAddSection, pfBlank, pfBomState, pfGroupSpans,
   pfHasGroups, pfKhakhraPreset, pfMoveHeader, pfMoveRow, pfMoveSection, pfOfBom, pfRemoveCol, pfRemoveHeader, pfRemoveRow,
@@ -74,6 +74,13 @@ const CSS = `
   .bpf-col .bpf-in{width:110px}
   .bpf-pv-body{max-height:340px}
 }
+.bpf-full{position:fixed;inset:0;z-index:95;background:rgba(15,23,42,.72);display:flex;flex-direction:column}
+.bpf-full-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;background:#fff;border-bottom:1px solid rgba(17,24,39,.12)}
+.bpf-full-bar b{font-size:15px;color:#0f172a}
+.bpf-full-note{flex:1;min-width:160px;font-size:12px;color:#b45309;font-weight:700}
+.bpf-full-body{flex:1;overflow:auto;padding:16px;display:flex;justify-content:center;align-items:flex-start}
+.bpf-full-body .tc-sheet{box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.bpf-full-wait{color:#fff;font-size:15px;font-weight:700;padding:40px}
 `;
 
 function Preview({ fmt, bomKey }) {
@@ -104,6 +111,40 @@ function Preview({ fmt, bomKey }) {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Owner 2027-01-02 12:30: "Preview" shows EXACTLY how the certificate will look after the edits, before saving —
+ * the real printed sheet (TrialCertificateSheet → TcPaperSheet, loaded on demand from the trial-certificate module)
+ * with empty boxes, for a sample machine of this BOM. Nothing is saved. Close with ✕, Close or Esc.
+ */
+function FullPreview({ fmt, bomKey, bomLabel, onClose }) {
+  const [TC, setTC] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { import("../trial-certificate/index.js").then(setTC, () => setFailed(true)); }, []);
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", k, true);
+    return () => window.removeEventListener("keydown", k, true);
+  }, [onClose]);
+  const zoom = typeof window !== "undefined" ? Math.min(1, (window.innerWidth - 32) / 800) : 1;
+  const machine = { bomKey, bomLabel: bomLabel || bomKey, serialNo: "" };
+  const cert = { trialDate: "", paperFormat: fmt, paper: { head: {}, cells: {} } };
+  return (
+    <div className="bpf-full" role="dialog" aria-modal="true" aria-label="Certificate preview" data-bpf-full="">
+      <div className="bpf-full-bar">
+        <b>Preview · how the certificate will look</b>
+        <span className="bpf-full-note">Not saved yet — tap Save paper format to keep it.</span>
+        <button type="button" className="bpf-btn" onClick={onClose} data-bpf-full-close="" autoFocus>✕ Close</button>
+      </div>
+      <div className="bpf-full-body">
+        {TC ? (<>
+          <style>{TC.TC_SHEET_CSS}</style>
+          <div style={{ zoom }} data-bpf-full-sheet=""><TC.TrialCertificateSheet machine={machine} cert={cert} /></div>
+        </>) : <div className="bpf-full-wait">{failed ? "Preview could not load. Check the internet and try again." : "Please wait…"}</div>}
       </div>
     </div>
   );
@@ -183,6 +224,7 @@ export function BomPaperFormat({ p }) {
   const [open, setOpen] = useState(false);
   const [askOff, setAskOff] = useState(false);
   const [copyFrom, setCopyFrom] = useState("");
+  const [full, setFull] = useState(false);   // owner 12:30: Preview = the real certificate, before saving
   // Owner 11:41: undo / cancel before save. Every change keeps the previous value; Undo steps back one change,
   // "Cancel changes" goes back to what is saved. Nothing is saved until "Save paper format".
   const [history, setHistory] = useState([]);
@@ -210,6 +252,7 @@ export function BomPaperFormat({ p }) {
         <div className="bpf-acts">
           {fmt ? (<>
             <button type="button" className="bpf-btn" data-blue="" aria-expanded={open ? "true" : "false"} onClick={() => setOpen((v) => !v)} data-bpf-edit="">{open ? "▲ Close editor" : "✎ Edit format"}</button>
+            <button type="button" className="bpf-btn" onClick={() => setFull(true)} data-bpf-preview-btn="">👁 Preview</button>
             <button type="button" className="bpf-btn" onClick={() => setAskOff(true)} data-bpf-off="">Use standard certificate</button>
           </>) : (<>
             <button type="button" className="bpf-btn" data-blue="" onClick={() => { set(pfKhakhraPreset()); setOpen(true); }} data-bpf-use-khakhra="">Use Khakhra paper format</button>
@@ -230,6 +273,7 @@ export function BomPaperFormat({ p }) {
         )}
         {askOff && <AskRemove what={`paper format of ${bomKey}`} onNo={() => setAskOff(false)} onYes={() => { setAskOff(false); setOpen(false); set({ off: true }); }} />}
         {msg && <div className="bpf-msg" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
+        {fmt && full && <FullPreview fmt={fmt} bomKey={bomKey} bomLabel={(bomDefs[bomKey] || {}).label} onClose={() => setFull(false)} />}
         {fmt && open && (
           <div className="bpf-grid" data-bpf-editor="">
             <div className="min-w-0">
@@ -261,6 +305,7 @@ export function BomPaperFormat({ p }) {
                 <button type="button" className="bpf-btn" disabled={fmt.sections.length >= PF_MAX.sections} onClick={() => set(pfAddSection(fmt, "single"))} data-bpf-add-single="">+ Single-value section</button>
               </div>
               <div className="bpf-acts">
+                <button type="button" className="bpf-btn" onClick={() => setFull(true)}>👁 Preview</button>
                 <button type="button" className="bpf-btn" data-green="" disabled={busy || !dirty} onClick={onSave} data-bpf-save2="">{busy ? "Saving…" : "Save paper format"}</button>
                 <button type="button" className="bpf-btn" disabled={busy || !history.length} onClick={undo}>↶ Undo</button>
                 <button type="button" className="bpf-btn" disabled={busy || !changed} onClick={cancel}>Cancel changes</button>

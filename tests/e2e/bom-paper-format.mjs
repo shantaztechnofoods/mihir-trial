@@ -6,7 +6,7 @@
 //   sheet), confirm → the certificate keeps its own copy of the format + values. D-5 opens with the admin's new row.
 // 390 phone: the JOINED pair M-20 + R-20 fills ONE certificate: one scrolling page, per-row cards, number keypad,
 //   boxes ≥ 44 px, no sideways scroll; confirm → both machines carry the same certificate.
-// Screenshots: PF_SHOTS=<dir> → 1366-paper-filled.png, 390-paper-filled.png, 1366-bom-paper-editor.png, 1366-paper-preview.png
+// Screenshots: PF_SHOTS=<dir> → 1366-bom-paper-preview-full.png, 1366-paper-filled.png, 390-paper-filled.png, 1366-bom-paper-editor.png, 1366-paper-preview.png
 // Run: E2E_BASE=http://localhost:5183/ node tests/e2e/bom-paper-format.mjs   (dist built with VITE_USE_SUPABASE=false)
 import { launch, login, settle, makeOk, gotoMachineTracker } from "./lib/helpers.mjs";
 
@@ -72,6 +72,19 @@ ok("Remove section asks 'Are you sure?' naming it", /Are you sure\? Remove/.test
 await pf.locator("[data-bpf-ask-yes]").click(); await settle(p, 200);
 ok("section removed after yes", await pf.locator("[data-bpf-section]").count() === nSec - 1);
 if (SHOTS) { await pf.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${SHOTS}/1366-bom-paper-editor.png`, fullPage: false }); }
+// Owner 12:30: Preview = exactly the printed certificate after the edits, BEFORE saving.
+await pf.locator("[data-bpf-preview-btn]").click();
+await p.locator("[data-bpf-full-sheet] [data-tc-paper-sheet]").waitFor({ timeout: 8000 }).catch(() => {});
+{
+  const t = await p.locator("[data-bpf-full-sheet]").innerText().catch(() => "");
+  ok("Preview shows the real certificate sheet with the unsaved 'Oil Temp' row", /MACHINE TRIAL CERTIFICATE/.test(t) && /Oil Temp/.test(t) && /CYLINDER TIMING/.test(t));
+  const top = await p.evaluate(() => { const r = document.querySelector("[data-bpf-full-close]").getBoundingClientRect(); const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!el && !!el.closest("[data-bpf-full-close]"); });
+  ok("Preview sits on top (its Close button is the topmost element)", top);
+  ok("Preview did not save anything", !JSON.stringify(((await bomdefs())["D-5"] || {}).trialTemplate || {}).includes("Oil Temp"));
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/1366-bom-paper-preview-full.png` });
+  await p.keyboard.press("Escape"); await settle(p, 300);
+  ok("Esc closes the Preview and keeps the editor open", await p.locator("[data-bpf-full]").count() === 0 && await pf.locator("[data-bpf-editor]").count() === 1);
+}
 await pf.locator("[data-bpf-save]").click(); await settle(p, 800);
 const d5 = (await bomdefs())["D-5"];
 ok("Save paper format → stored in the BOM's trial template (paper)", !!(d5 && d5.trialTemplate && d5.trialTemplate.paper && JSON.stringify(d5.trialTemplate.paper).includes("Oil Temp")));
