@@ -226,7 +226,7 @@ export function BomPaperFormat({ p }) {
   const [open, setOpen] = useState(false);
   const [askOff, setAskOff] = useState(false);
   const [copyFrom, setCopyFrom] = useState("");
-                <button type="button" className="bpf-btn" onClick={() => setFull(true)}>👁 Preview</button>
+  const [full, setFull] = useState(false);   // owner 12:30: Preview = the real certificate, before saving
   // review L3: removing a row / column / header field asks first, naming it (floating, so it shows wherever the ✕ was).
   const [pending, setPending] = useState(null);
   const askRemove = (what, fn) => setPending({ what, fn });
