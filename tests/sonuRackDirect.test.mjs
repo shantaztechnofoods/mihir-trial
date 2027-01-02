@@ -92,7 +92,7 @@ test("staff screen wiring: rack cards for the Assembly floor, badges, joined set
   assert.match(P, /const stepForWorking = \(m\) => rackBackStep\(m, nextStepFor\(/);
   assert.match(P, /\{rackBackLabel\(m\) \|\| <>Finish → \{next\}<\/>\}/);
   assert.match(P, /\{sentOnText\(m, h, isAwaitingRelease\(h\)\)\}/);
-  assert.match(P, /\}\} \/>\)\.reduce\(joinedCardReducer\(myWorking\), \[\]\)\.map\(joinedCardElement\(\{ bomDefs, canFinish, onFinishReady: openFinishModal \}\)\)/);
+  assert.match(P, /\}\} \/>\)\.reduce\(joinedCardReducer\(myWorking\), \[\]\)\.map\(joinedCardElement\(\{ bomDefs, canFinish, onFinishReady: openFinishModal, photo3d: true, ringOf: deptTimerOf \}\)\)/);   // 2027-01-02 (owner 10:57): + photos side by side at the top
   assert.match(P, /step\.kind === "finish" && !grpHide/, "a member's own Finish → Ready is left to the group card");
   const L = read("src/modules/machine-tracker/deptPhoneLazy.jsx");
   assert.match(L, /import\("\.\/SonuStaff\.jsx"\)/);
