@@ -91,6 +91,7 @@ import { DispatchButton, DispatchPanel, isDispatched, mayDispatch, openDispatchS
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
+import { PH_TOP_RACK_SEND } from "./prodHeadTidy.js";   // 2027-01-02 (owner 13:32): no duplicate Send to Mechanical at the Production Head's top
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx"; import { ALL_DEPTS, activeViewList, deptCounts, withDeptHeadings, activeBreakdown } from "./activeGroups.js"; import { isReadyNow } from "../../utils/readyRule.js"; import { formatReadyDate } from "../../utils/readyDate.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
@@ -2310,7 +2311,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               })()}
 
               {/* Production Head: machines assembled on the rack, waiting to be sent on */}
-              {isProdHead && (
+              {isProdHead && PH_TOP_RACK_SEND && (   /* 2027-01-02 (owner 13:32): off — he sends from the Rack View below (prodHeadTidy.js) */
                 <Section title="Awaiting release from rack" count={awaitingRelease.length} hint="assembled — send to the next department">
                   {awaitingRelease.length === 0 && <Empty text="Nothing is waiting on the rack." />}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -2551,7 +2552,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             </div>
           );
         }} />}
-        {staffMode && <DispatchPanel machineLog={machineLog} api={dispatchApi} staff />}{/* 2026-12-18 (owner 11:18): Ready to dispatch + Dispatched, only for a login with machines.dispatch */}
+        {staffMode && <DispatchPanel machineLog={machineLog} api={dispatchApi} staff onReport={canOpenRep("company") ? (m) => openReport("company", m.id) : canOpenRep("customer") ? (m) => openReport("customer", m.id) : null} onCertificate={(m) => setTrialCertViewModal(m)} />}{/* 2026-12-18 (owner 11:18): Ready to dispatch + Dispatched, only for a login with machines.dispatch */}
 
         {/* ── Pending Jobs (2026-10-30) ──
             Every unfinished job and missing part, grouped by machine and serial

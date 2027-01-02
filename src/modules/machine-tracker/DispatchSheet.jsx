@@ -77,6 +77,7 @@ export function DispatchSheet({ machine, api, ui, onClose }) {
           <div className="min-w-0 flex-1">
             <h3 id="mt-dispatch-title" className="text-[18px] font-black text-slate-800">{done ? "Machine dispatched" : "Dispatch machine"}</h3>
             <p className="text-[13px] text-slate-500 truncate">{machine.bomKey}{machine.bomLabel ? ` · ${machine.bomLabel}` : ""}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""}</p>
+            {!done && <p data-dispatch-explain className="text-[13px] font-bold text-emerald-800 mt-0.5">This machine passed Trial and is in store. Fill in the details below to send it out — a gate pass is printed.</p>}{/* 2027-01-02 (owner 13:32): say what this sheet is */}
           </div>
           <button type="button" aria-label="Close" disabled={busy} onClick={onClose} className="w-11 h-11 shrink-0 rounded-xl text-slate-500 hover:bg-slate-100 text-xl font-black">×</button>
         </div>

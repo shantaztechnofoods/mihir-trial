@@ -716,6 +716,11 @@
    "raw": 7447,
    "gz": 3430
   },
+  "src/modules/machine-tracker/ReadyInfoSheet.jsx": {
+   "kind": "page",
+   "raw": 6340,
+   "gz": 3236
+  },
   "src/modules/machine-tracker/ReadyMachinesPopup.jsx": {
    "kind": "page",
    "raw": 3457,

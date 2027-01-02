@@ -10,6 +10,7 @@ import { pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { myWorkToday } from "./myWorkToday.js";
 import { jumpTo } from "./mtJump.js";
 import { lateMachines, lateIdSet } from "./lateMachines.js";
+import { PH_TOP_RACK_SEND, phRackTarget } from "./prodHeadTidy.js";   // 2027-01-02 (owner 13:32)
 
 // The admin's On hold / Late lists (also the list filters "held" / "late"): the card's ON HOLD badge, and the
 // Today line's late rule (accept overdue, or over the department target) for machines not on hold.
@@ -46,7 +47,7 @@ export function buildMyWorkToday(c) {
     : [];
   if (c.isProdHead) {   // "Awaiting release from rack" (+ its Send button needs the release permission)
     const toRelease = (c.startedAll || []).filter((m) => { const h = c.machineHandover(m); return !!(h && c.isAwaitingRelease(h)); })
-      .map((m) => ({ mid: m.id, dept: c.machineHandover(m).toDepartment }));
+      .map((m) => ({ mid: m.id, dept: c.machineHandover(m).toDepartment, target: PH_TOP_RACK_SEND ? null : phRackTarget(m) }));   // 2027-01-02 (owner 13:32): lands on the rack crate
     return myWorkToday({ mode: "prodHead", departments: c.headDepartments, toRelease: c.canReleaseFromRack && c.onReleaseHandover ? toRelease : [], jobs, racksToFill });
   }
   const mine = (h) => c.myDepartments.includes(h.toDepartment);
