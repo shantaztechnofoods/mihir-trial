@@ -4,6 +4,8 @@
   e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=12; longest-first
                                    into the shard that finishes earliest with E2E_PAR (2) suites at a time, by the
                                    CI-measured seconds in tests/e2e/timings.txt). The PERF suites are never in a shard.
+  e2e-pick.py --alone [--from "a b c"]  suites that run ALONE (no second browser beside them): SOLO_SECS+ or ALONE;
+                                   scripts/e2e-ci.sh runs the ones in its shard first, one at a time
   e2e-pick.py --perf [--from "a b c"]   the frame-time / INP suites (PERF) for the REPORT-ONLY CI job "e2e perf"
   e2e-pick.py --changed <base>     suites related to files changed since <base> (incl. uncommitted);
                                    reasons go to stderr.
@@ -57,7 +59,14 @@ SPEED_FILE = re.compile(r"^(docs/perf/speed-budget\.json|scripts/lib/speed-budge
 FULL_SHARDS = 12           # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
 # 2026-12-21 (owner 18:41, "10 मिनट में"; protocol 19:00 "10-12 shards"): 7 -> 12 shards (public repo: free runners, ~20 jobs at
 # once per account: 12 shards + plan, build, perf, ci, health leave room for an overlapping run). Same suites, same gates.
-SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alone in its own shard (see shard())
+SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alone, first in its shard (see shard())
+# 2027-01-02: suites that must run alone whatever timings.txt says (timings.txt holds their ALONE time, which is lower):
+# mt-premium-live took 202-334 s alone, ~338 s median and up to its 420 s limit beside a second browser.
+# login-festival compares tap / keystroke input-to-paint WITH the festival against a control WITHOUT it, in the same
+# suite; a second browser on the 2-core runner made both readings swing 104-480 ms (control) and 144-672 ms (festival,
+# no long task in any failing run), the cause of all 18 of its CI failures in the last ~200 failed runs. Alone, the two
+# readings see the same CPU; the limit it asserts is unchanged.
+ALONE = ["mt-premium-live", "login-festival"]
 # arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
@@ -242,27 +251,46 @@ def shard(k, n, only=None):
         print("::warning title=e2e timings::no CI timing in tests/e2e/timings.txt for: " + " ".join(missing)
               + " (each counted as 30 s; shards may be unbalanced)", file=sys.stderr)
     bins = [[[0.0] * par, []] for _ in range(n)]
-    solo = []   # 2026-12-21: a suite of SOLO_SECS or more gets a shard to itself (no second browser beside it on the
-    #             2-core runner; it ran up to 421 s of its 420 s limit beside another suite), while at least half
-    #             the shards stay open for the rest. Every suite still runs exactly once.
+    solo = 0   # 2026-12-21: a suite of SOLO_SECS or more (or named in ALONE) never has a second browser beside it on the
+    #            2-core runner (mt-premium-live ran up to 421 s of its 420 s limit beside another suite).
+    #            2027-01-02 (owner 12:01, "much faster"): it still runs alone, FIRST in its shard (scripts/e2e-ci.sh
+    #            runs alone() suites one at a time before the others), and the shard's other lanes then take the
+    #            smaller suites after it, instead of standing idle (shard 1 ran one 250 s suite in 4.8 min while the
+    #            slowest shard took ~12). At most half the shards start with one. Every suite still runs exactly once.
 
     def after(b, secs):
         lanes = sorted(b[0])
         lanes[0] += secs
         return (max(lanes), sum(lanes))
-    for s in suites:
+    for s in sorted(suites, key=lambda s: not is_alone(s, t)):   # alone suites first, each opens an empty shard
         secs = t.get(s, 30.0)
-        if secs >= SOLO_SECS and len(solo) < n // 2:
-            b = bins[len(solo)]
-            solo.append(b)
-            b[0] = [secs] * par
+        if is_alone(s, t) and solo < n // 2:
+            b = bins[solo]
+            solo += 1
+            b[0] = [secs] * par   # every lane waits for it
             b[1].append(s)
             continue
-        b = min((x for x in bins if not any(x is y for y in solo)), key=lambda x: after(x, secs))
+        if is_alone(s, t):   # more alone suites than half the shards: it still runs alone, first, so every lane waits
+            b = min(bins, key=lambda x: max(x[0]) + secs)
+            b[0] = [x + secs for x in b[0]]
+            b[1].append(s)
+            continue
+        b = min(bins, key=lambda x: after(x, secs))
         i = b[0].index(min(b[0]))
         b[0][i] += secs
         b[1].append(s)
-    return bins[k - 1][1]
+    # alone suites first (e2e-ci.sh runs them before starting the parallel ones), then longest first
+    return sorted(bins[k - 1][1], key=lambda s: (not is_alone(s, t), -t.get(s, 30.0), s))
+
+
+def is_alone(s, t=None):
+    t = timings() if t is None else t
+    return s in ALONE or t.get(s, 30.0) >= SOLO_SECS
+
+
+def alone(only=None):
+    t = timings()
+    return [s for s in functional(only if only is not None else all_suites()) if is_alone(s, t)]
 
 
 def perf(only=None):
@@ -407,6 +435,8 @@ if __name__ == "__main__":
             if missing:
                 sys.exit(f"unknown suite(s): {' '.join(missing)}")
         print("\n".join(shard(int(sys.argv[2]), int(sys.argv[3]), only)))
+    elif len(sys.argv) in (2, 4) and sys.argv[1] == "--alone":
+        print("\n".join(alone(sys.argv[3].split() if len(sys.argv) == 4 else None)))
     elif len(sys.argv) in (2, 4) and sys.argv[1] == "--perf":
         only = None
         if len(sys.argv) == 4:
