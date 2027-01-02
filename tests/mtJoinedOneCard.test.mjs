@@ -53,7 +53,7 @@ test("Ready list: a joined set that went to Ready together is ONE card row; a si
 
 test("wiring: To accept uses the merged card, members keep their own Accept; same-department cards rest repeated step bars only", () => {
   const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
-  assert.match(page, /\.reduce\(joinedCardReducer\(joinedAcceptList\(toAccept, machineOf\)\), \[\]\)\.map\(joinedCardElement\(\{ bomDefs \}\)\)/);
+  assert.match(page, /\.reduce\(joinedCardReducer\(joinedAcceptList\(toAccept, machineOf\)\), \[\]\)\.map\(joinedCardElement\(\{ bomDefs, photo3d: true \}\)\)/);   // 2027-01-02 (owner 10:57): + the photo row with the 3D photo button
   assert.match(page, /data-staff-accept=\{h\.id\}/, "each member keeps its own Accept button");
   const card = readFileSync(new URL("../src/modules/machine-tracker/JoinedGroupCard.jsx", import.meta.url), "utf8");
   assert.match(card, /data-mt-group-same=\{sameDept \? "" : undefined\}/);
