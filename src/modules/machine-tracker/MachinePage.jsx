@@ -5149,7 +5149,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           busy={transferBusy}
           initialCert={certModalSeed(trialCertModal, trialGroupMembers(machineLog, trialCertModal.machine))}   /* 2026-12-24 (owner ~15:40): Finish → Ready opens the saved certificate (mtBugsA1224.js) */
           editOnly={!!trialCertModal.editOnly}
-          company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} bomDefs={bomDefs} machineLog={machineLog}
+          company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog} bomDefs={bomDefs}
           onClose={() => !transferBusy && setTrialCertModal(null)}
           onSubmit={trialCertModal.editOnly ? saveTrialCertificate : submitTrialCertificate} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} onSkipTrialVideo={onSkipTrialVideo}
           canUploadVideo={canFinishTransfer(canDo)}
