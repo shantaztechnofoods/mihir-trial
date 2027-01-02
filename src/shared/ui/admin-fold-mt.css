@@ -35,14 +35,14 @@
        row 1: [key] Name ............ [Details ▾]
        row 2: [key] S/N · stage
        row 3:       timer ........... [N pending]
-     The chip starts 55 px down and the head is >= 84 px, so its 44 px tap area (centre ± 22) meets neither Details
-     (bottom 44-46 px) nor the buttons below (from 92 px). Details open → the stepper takes its full row again, as before. */
+     The identity box stops 96 px before the right edge (nothing sits under Details or the chip) and is >= 84 px tall,
+     so the buttons start below the chip; the chip starts 55 px down, so its 44 px tap area (centre ± 22) meets
+     neither Details (bottom 44-46 px) nor the buttons (from 92 px). Details open → the stepper takes its full row again, as before. */
   html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head { min-height: 84px; }
-  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id { width: 100%; flex: 1 1 100%; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id { flex: 1 1 100%; max-width: calc(100% - 96px); min-height: 84px; align-items: flex-start; }   /* never under Details / the chip; the buttons start below the chip */
   html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id > .min-w-0 { flex: 1 1 auto; }
-  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id > .min-w-0 > :not(.mt-card-name) { padding-right: 92px; }
   html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id { column-gap: 8px !important; }
-  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id .mt-card-name { padding-right: 96px; font-size: 15px !important; letter-spacing: -0.005em; }
+  html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-id .mt-card-name { font-size: 15px !important; letter-spacing: -0.005em; }
   html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > [data-card-details] { position: absolute; top: 0; right: 0; margin: 0 !important; padding-left: 8px !important; padding-right: 6px !important; gap: 2px !important; }
   html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-stages { position: absolute; top: 55px; right: 0; width: auto !important; min-width: 0 !important; flex: none !important; margin: 0 !important; }
   html body .mt-premium .mtf-flow.mtf-admin .mt-list-card:not([data-pc-open]) .mt-card-head > .mt-card-stages [data-step-glide] { width: auto; }

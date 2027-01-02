@@ -11,6 +11,7 @@ import { launch, login, settle, makeOk } from "./lib/helpers.mjs";
 const { ok, done } = makeOk();
 const seed = () => {
   const pw = (s) => btoa(unescape(encodeURIComponent(s))); const h = (n) => new Date(Date.now() - n * 3600e3).toISOString(); localStorage.clear();
+  for (const k of ["mt-rack", "mt-deck", "dash-overview", "dash-stock", "dash-approvals", "dash-blocking", "dash-active", "dash-movements"]) localStorage.setItem("erp_admin_fold:" + k, "1");   // 2027-01-02 (owner 11:41): this suite checks what is INSIDE the admin phone folds, so they start open (a remembered Show); tests/e2e/admin-phone.mjs guards the folded default
   localStorage.setItem("erp_users", JSON.stringify([{ id: "super_admin_001", username: "admin", password: pw("admin123"), fullName: "Super Admin", role: "super_admin", status: "active" },
     { id: "u_tst", username: "tstaff", password: pw("tstaff123"), fullName: "Trial staff", role: "dept_staff", status: "active", departments: ["Trial"] }]));
   const dur = { Assembly: { minutes: 480 }, Mechanical: { minutes: 480 }, Electrical: { minutes: 480 }, Trial: { minutes: 240 } };

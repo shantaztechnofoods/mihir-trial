@@ -16,6 +16,7 @@ const seedSrc = (dark, long = false) => `(() => {
   const pw = (s) => btoa(unescape(encodeURIComponent(s)));
   const S = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   localStorage.clear();
+  ["mt-rack", "mt-deck", "dash-overview", "dash-stock", "dash-approvals", "dash-blocking", "dash-active", "dash-movements"].forEach((k) => localStorage.setItem("erp_admin_fold:" + k, "1"));   // 2027-01-02 (owner 11:41): this suite checks what is INSIDE the admin phone folds, so they start open (a remembered Show); tests/e2e/admin-phone.mjs guards the folded default
   ${dark ? 'localStorage.setItem("erp_theme_mode", "dark");' : ""}
   S("erp_users", [{ id: "super_admin_001", username: "admin", password: pw("admin123"), fullName: "Super Admin", role: "super_admin", status: "active" },
     { id: "u_adm", username: "adm", password: pw("adm123"), fullName: "Office Admin", role: "Admin", status: "active" },
