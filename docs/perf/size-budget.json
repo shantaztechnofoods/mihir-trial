@@ -996,17 +996,15 @@
    "raw": 3532,
    "gz": 2341
   },
-<<<<<<< HEAD
-  "src/utils/imageResize.js": {
-   "kind": "page",
-   "raw": 3696,
-   "gz": 2322
-=======
   "src/utils/backgroundSaves.js": {
    "kind": "page",
    "raw": 3276,
    "gz": 2274
->>>>>>> origin/fix/scout-bugs-0102
+  },
+  "src/utils/imageResize.js": {
+   "kind": "page",
+   "raw": 3696,
+   "gz": 2322
   },
   "src/utils/scrollReveal.js": {
    "kind": "page",
