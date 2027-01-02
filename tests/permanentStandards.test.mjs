@@ -78,7 +78,7 @@ test("LIVE approval protection stays in the promote script, bound to one release
 
 // Behaviour: run the real script with fake gh/git that only log their arguments; no real network or repo is touched.
 const LIVE_VERSION_BEFORE = "ERP LIVE runs MIHIR TRIAL commit 0000000 (old)\nRelease: promote/trial-0000000 (2026-12-01)\n";
-function runStubbed(env, ghBody = "") {
+function runStubbed(env, ghBody = "", gitBody = "") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "promote-stub-"));
   const log = path.join(dir, "calls.log");
   // Fake Trial + Live checkouts inside the temp dir: the real /home/claude repos are never touched.
@@ -89,7 +89,7 @@ function runStubbed(env, ghBody = "") {
   // promotion script, wait, or copy files (the script itself is started with the absolute /bin/bash)
   for (const name of ["gh", "git", "bash", "sleep", "cp"]) {
     const f = path.join(dir, name);
-    const body = name === "gh" ? ghBody : "";
+    const body = name === "gh" ? ghBody : name === "git" ? gitBody : "";
     fs.writeFileSync(f, `#!/bin/sh\nprintf '%s\\n' "${name} $*" >> "${log}"\n${body}\necho "${name} $*"\n`);
     fs.chmodSync(f, 0o755);
   }
@@ -160,6 +160,72 @@ esac`;
   // the version line is added before the commit is amended and pushed
   const at = (re) => r.calls.findIndex((c) => re.test(c));
   assert.ok(at(/^git add LIVE-VERSION\.txt$/) < at(/^git commit /) && at(/^git commit /) < at(/^git push /));
+});
+
+// ── owner rule 51, one full test run (owner 2027-01-02 14:02: "एक ही जगह जाँच करो, 2 जगह मत करो") ──
+// Path (b): Trial main's tree == the merged PR head's tree AND that head's ci + full e2e are green → promote without a
+// second run on main. Equal tree + red head → refuse. Different tree → wait for Trial main's own ci + e2e (path a).
+const ONE_SHA = "0123456789abcdef0123456789abcdef01234567";
+const ONE_HEAD = "abcdefabcdefabcdefabcdefabcdefabcdefabcd";
+const ONE_WORDS = '2027-01-02 14:10 "haan live karo"';
+const TREE_A = "1111111111111111111111111111111111111111";
+const TREE_B = "2222222222222222222222222222222222222222";
+const oneGh = (headChecks, mainChecks) => `case "$*" in
+  *"commits/main --jq .sha"*) echo ${ONE_SHA}; exit 0;;
+  *"commits/${ONE_SHA}/pulls"*) echo "777 ${ONE_HEAD}"; exit 0;;
+  *"commits/${ONE_HEAD}/check-runs"*) echo "${headChecks}"; exit 0;;
+  *"commits/${ONE_SHA}/check-runs"*) echo "${mainChecks}"; exit 0;;
+  *"pulls -f title="*) echo 99; exit 0;;
+  *"pulls/99 --jq .head.sha"*) echo feedface; exit 0;;
+  *"commits/feedface/check-runs"*) echo success; exit 0;;
+  *"-X PUT"*) echo true; exit 0;;
+  *statuses*) echo "success deployed"; exit 0;;
+esac`;
+const oneGit = (headTree) => `case "$*" in
+  *"rev-parse ${ONE_SHA}^{tree}"*) echo ${TREE_A}; exit 0;;
+  *"rev-parse ${ONE_HEAD}^{tree}"*) echo ${headTree}; exit 0;;
+esac`;
+const ONE_ENV = { LIVE_APPROVAL: ONE_WORDS, LIVE_APPROVAL_SHA: ONE_SHA };
+const liveCreate = (r) => { const i = r.raw.indexOf("gh api repos/mihirshantaz-afk/erp-live/pulls -f title="); return i < 0 ? "" : r.raw.slice(i); };
+
+test("rule 51 one-run path: Trial main tree == green PR head tree → promotes without polling Trial main, and says so in the Live PR body (owner 2027-01-02 14:02)", { skip: process.platform === "win32" }, () => {
+  const r = runStubbed(ONE_ENV, oneGh("ci=completed/success e2e=completed/success", "ci=in_progress/null e2e=queued/null"), oneGit(TREE_A));
+  assert.equal(r.code, 0, r.out);
+  assert.ok(r.calls.some((c) => c.includes(`rev-parse ${ONE_SHA}^{tree}`)) && r.calls.some((c) => c.includes(`rev-parse ${ONE_HEAD}^{tree}`)), "both trees must be compared with git rev-parse");
+  assert.ok(!r.calls.some((c) => c.includes(`commits/${ONE_SHA}/check-runs`)), "with the one-run proof, Trial main's own checks must not be waited for");
+  const create = liveCreate(r);
+  assert.ok(create.includes(`Trial main tree == PR #777 head tree (head ${ONE_HEAD}), whose full e2e was green`), "Live PR body must name the path used");
+  assert.ok(create.includes(`Owner approval: ${ONE_WORDS}`) && create.includes(`Trial main SHA promoted: ${ONE_SHA} (equals the approved commit`), "rule 52 lines stay");
+});
+
+test("rule 51 one-run path: equal tree but the PR head's e2e is red → refuses, writes nothing (owner 2027-01-02 14:02)", { skip: process.platform === "win32" }, () => {
+  const r = runStubbed(ONE_ENV, oneGh("ci=completed/success e2e=completed/failure", "ci=completed/success e2e=completed/success"), oneGit(TREE_A));
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /PR_HEAD_E2E_NOT_GREEN/);
+  assert.deepEqual(r.calls.filter(isWrite), [], "a gh write was called");
+  assert.deepEqual(r.calls.filter((c) => /^git\s+(push|commit|merge|switch)\b/.test(c)), [], "a git write was called");
+  assert.equal(r.liveVersion, LIVE_VERSION_BEFORE);
+});
+
+test("rule 51 one-run path: an 'e2e (affected)' head is not a full run → falls back to Trial main's own ci + e2e", { skip: process.platform === "win32" }, () => {
+  // the script only selects checks named exactly "e2e" and "ci", so an affected-only head has no e2e entry
+  const r = runStubbed(ONE_ENV, oneGh("ci=completed/success", "ci=completed/success e2e=completed/success"), oneGit(TREE_A));
+  assert.equal(r.code, 0, r.out);
+  assert.ok(r.calls.some((c) => c.includes(`commits/${ONE_SHA}/check-runs`)), "must wait for Trial main's own checks");
+  assert.ok(liveCreate(r).includes(`Promotion after Trial main full e2e green on ${ONE_SHA} (owner rule 51)`));
+});
+
+test("rule 51 one-run path: different tree → waits for Trial main's own ci + e2e as before (red main → MAIN_E2E_NOT_GREEN, green main → promotes)", { skip: process.platform === "win32" }, () => {
+  const red = runStubbed(ONE_ENV, oneGh("ci=completed/success e2e=completed/success", "ci=completed/success e2e=completed/failure"), oneGit(TREE_B));
+  assert.equal(red.code, 1, red.out);
+  assert.match(red.out, /MAIN_E2E_NOT_GREEN/);
+  assert.match(red.out, /waiting for Trial main's own ci \+ e2e/);
+  assert.deepEqual(red.calls.filter(isWrite), [], "a gh write was called");
+  assert.equal(red.liveVersion, LIVE_VERSION_BEFORE);
+  const green = runStubbed(ONE_ENV, oneGh("ci=completed/success e2e=completed/success", "ci=completed/success e2e=completed/success"), oneGit(TREE_B));
+  assert.equal(green.code, 0, green.out);
+  assert.ok(liveCreate(green).includes(`Promotion after Trial main full e2e green on ${ONE_SHA} (owner rule 51)`));
+  assert.ok(!liveCreate(green).includes("head tree"), "a different tree must never be reported as the one-run path");
 });
 
 test("the skills & plugins protocol keeps its steps, report line and new-tool rules (owner 2026-12-21 19:16)", () => {
