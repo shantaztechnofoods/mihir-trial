@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   loadAccountCritical, sessionTokenReady, sessionTokenDropped, onSessionTokenReady, resetSessionTokenBridge,
-  EARLY_DATA_MAX_AGE_MS,
+  EARLY_DATA_MAX_AGE_MS, signingIn, onSigningIn,
 } from "../src/auth/loginPipeline.js";
 import { startEarlyHydration, takeEarlyHydration, dropEarlyHydration } from "../src/app/earlyHydration.js";
 import { landingGuess, writeLandingHint, LANDING_HINT_KEY } from "../src/app/landingHint.js";
@@ -148,6 +148,16 @@ test("user list failure → null, never rejects (login no longer fails on it)", 
   assert.equal(await acc.users, null);
 });
 
+test("Sign In name reaches the landing warm-up whether App.jsx registered before or after Sign In", () => {
+  const seen = [];
+  signingIn("ram");                          // Sign In pressed before the App chunk ran
+  onSigningIn((n) => seen.push(n));          // App chunk runs → warm-up for "ram"
+  signingIn("sita");                         // a later Sign In on the same page load
+  assert.deepEqual(seen, ["ram", "sita"]);
+  onSigningIn(() => { throw new Error("x"); });
+  signingIn("x");                            // a failing warm-up never breaks the login
+});
+
 test("landing page guess: last landing for this login, else Dashboard", () => {
   const mem = new Map();
   const s = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
@@ -168,7 +178,6 @@ test("landing page guess: last landing for this login, else Dashboard", () => {
 // ── Wiring guards (fail on origin/main) ──
 const auth = read("src/auth/AuthContext.jsx");
 const app = read("src/app/App.jsx");
-const loginPage = read("src/app/LoginPage.jsx");
 const um = read("src/modules/users-roles/UserManagementPage.jsx");
 
 test("wiring: AuthContext announces the JWT before waiting for profile + roles; users not awaited", () => {
@@ -191,11 +200,11 @@ test("wiring: AuthContext announces the JWT before waiting for profile + roles; 
 });
 
 test("wiring: App.jsx reuses the early read for currentUser.id and warms the landing page", () => {
-  assert.match(app, /takeEarlyHydration\(currentUser\.id\)/);
-  assert.match(app, /await \(early \|\| hydrateAllTables\(\)\)/);
+  assert.match(app, /await loginWarm\.then\(\(m\) => m \? m\.readTables\(currentUser\.id\) : hydrateAllTables\(\)\)/);
+  assert.match(read("src/app/loginWarm.js"), /export const readTables = \(uid\) => takeEarlyHydration\(uid\) \|\| cfg\.hydrate\(\)/);
   assert.match(app, /m\.startLoginWarm\(hydrateAllTables, prefetchPage, NAV_PAGE_IDS\)/);
-  assert.match(app, /export const prefetchLandingFor/);
   assert.match(read("src/app/loginWarm.js"), /onSessionTokenReady\(/);
-  assert.match(loginPage, /prefetchLandingFor\?\.\(username\)/);
+  assert.match(auth, /signingIn\(raw\);/);
+  assert.match(read("src/app/loginWarm.js"), /onSigningIn\(\(username\) => warmLanding\(\{ username \}\)\)/);
   assert.match(um, /usersLoading \? "Loading logins…" : "No users found"/);
 });

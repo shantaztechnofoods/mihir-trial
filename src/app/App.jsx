@@ -69,8 +69,7 @@ import { initialOpenPage, readOpenPage, rememberedFor, rememberedForOtherUser, w
 // perf/login-fast-0102 (owner 2027-01-01 19:35, slow login): table reads start with the JWT, first page code warms on Sign In.
 // Early-read cache + landing-page guess: their own tiny chunk (App chunk size budget). Chunk failed → null → as before.
 // (A failed chunk load stays failed for this page load: everything then works exactly as before, only without the warm-up.)
-let loginWarm = null;
-const loadLoginWarm = () => loginWarm || (loginWarm = import("./loginWarm.js").then((m) => (m.startLoginWarm(hydrateAllTables, prefetchPage, NAV_PAGE_IDS), m)));
+// (loginWarm: the import is at the very end of this file, see there.)
 import { workDeptView, workDeptMemory } from "./workDepartment.js";   // 2027-01-01 (owner 12:15): multi-department worker
 import { sameId as sameWorkUser } from "../utils/sameId.js";   // review-council #769: compare user ids safely
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
@@ -189,10 +188,6 @@ const hydrateAllTables = () => Promise.all([
   fetchTemplates(), fetchResponses(), fetchPendingItems(),
   fetchAllAttachments(), fetchRatings(),
 ]);
-loadLoginWarm().catch(() => { /* no warm-up: App.jsx reads after the account check, as before */ });
-/** Login form (LoginPage.jsx): warm the code of the page this username is likely to land on, during the password check. */
-const noteLanding = (u, p) => loadLoginWarm().then((m) => m.noteLanding(u, p), () => {});   // no state set: a fire-and-forget write
-export const prefetchLandingFor = (username) => loadLoginWarm().then((m) => m.warmLanding({ username }), () => {});
 export default function App() {
   const { currentUser: authUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode, sessionReconnecting } = useAuth();
   // Owner 2027-01-01 12:15 / 12:18 (multi-department worker): a Department worker with 2+ departments picks ONE in
@@ -450,11 +445,7 @@ export default function App() {
   }, [currentUser]);
   useEffect(() => {
     if (authLoading || !currentUser || typeof canView !== "function") return;
-    if (canOpenPage(activePage)) {
-      // perf/login-fast-0102 — remember the page this login landed on, so its code warms during the next Sign In.
-      noteLanding(currentUser, activePage);
-      return;
-    }
+    if (canOpenPage(activePage)) return;
     const firstAllowed = navItems.find((item) => canOpenPage(item.id));
     if (firstAllowed && firstAllowed.id !== activePage) setActivePage(firstAllowed.id);
   }, [authLoading, currentUser, canView, canOpenPage, activePage]);
@@ -874,8 +865,7 @@ export default function App() {
     (async () => {
       console.info("[App] hydrating Supabase state for user", currentUser.id);
       // perf/login-fast-0102 — reuse the read started with the JWT (same user, fresh), else read now as before.
-      const early = await loadLoginWarm().then((m) => m.takeEarlyHydration(currentUser.id), () => null);
-      const [s, v, i, b, p, inw, out, pend, fu, mac, ho, ct, cr, phi, atts, rt] = await (early || hydrateAllTables());
+      const [s, v, i, b, p, inw, out, pend, fu, mac, ho, ct, cr, phi, atts, rt] = await loginWarm.then((m) => m ? m.readTables(currentUser.id) : hydrateAllTables());
       if (cancelled) return;
       if (s) setSettings((prev) => {
         // Hydration-safety: if the remote settings row is missing companies but the
@@ -2119,3 +2109,8 @@ export default function App() {
     </MobileNavContext.Provider>
   );
 }
+
+// perf/login-fast-0102 — loginWarm.js, loaded once when this chunk runs (so the JWT listener is in place for Sign In
+// AND app reopen); never rejects. Last in the file on purpose: its preload entry then goes last in the chunk's
+// dependency list and the rest of the App chunk stays byte-identical (App chunk size budget).
+const loginWarm = import("./loginWarm.js").then((m) => (m.startLoginWarm(hydrateAllTables, prefetchPage, NAV_PAGE_IDS), m), () => null);

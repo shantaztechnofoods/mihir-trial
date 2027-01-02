@@ -463,8 +463,8 @@
   },
   "src/app/loginWarm.js": {
    "kind": "page",
-   "raw": 2915,
-   "gz": 2026
+   "raw": 3106,
+   "gz": 2120
   },
   "src/auth/sessionRecovery.js": {
    "kind": "page",

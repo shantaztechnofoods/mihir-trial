@@ -16,7 +16,7 @@ import {
   SESSION_ENDED_MSG, ACCOUNT_LOAD_MSG,
 } from "./sessionDecisions.js";
 // perf/login-fast-0102 — fewer Sydney round-trips in series on Sign In and on app reopen (see the file header).
-import { loadAccountCritical, sessionTokenReady, sessionTokenDropped } from "./loginPipeline.js";
+import { loadAccountCritical, sessionTokenReady, sessionTokenDropped, signingIn } from "./loginPipeline.js";
 
 // fix/idle-logout-1231 — refresh-before-verdict helpers, loaded on demand (entry chunk stays small).
 const loadRecovery = () => import("./sessionRecovery.js");
@@ -429,6 +429,7 @@ export function AuthProvider({ children }) {
       const raw = String(username || "").trim().toLowerCase();
       const email = raw.includes("@") ? raw : `${raw}@users.shantaz.local`;
       console.info("[auth] login: signing in", { input: raw, resolvedEmail: email, passwordLength: password?.length || 0 });
+      signingIn(raw);   // perf/login-fast-0102 — the landing page's code warms during the password check
       let data, error;
       try {
         ({ data, error } = await withTimeout(c.auth.signInWithPassword({ email, password }), AUTH_TIMEOUT_MS));

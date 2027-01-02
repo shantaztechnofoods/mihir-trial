@@ -28,7 +28,8 @@ export function loadAccountCritical({ uid, fetchProfile, fetchRoles, fetchUsers 
   const users = Promise.resolve()
     .then(() => (typeof fetchUsers === "function" ? fetchUsers() : null))
     .then((list) => (Array.isArray(list) ? list : null), () => null);
-  const critical = Promise.all([fetchProfile(uid), fetchRoles()]);
+  // started in a microtask (no extra round-trip) so a synchronous throw becomes a rejection the caller's try/catch sees
+  const critical = Promise.resolve().then(() => Promise.all([fetchProfile(uid), fetchRoles()]));
   return { critical, users };
 }
 
@@ -62,5 +63,18 @@ export function onSessionTokenReady(onReady, onDrop, now = Date.now()) {
   return () => { readyFn = null; dropFn = null; };
 }
 
+// Sign In pressed (AuthContext login(), before the password check): App.jsx's loginWarm warms the code of the page
+// this username is likely to land on, while the password is being checked. Only a hint for a code download.
+let signInName = "";
+let nameFn = null;
+export function signingIn(name) {
+  signInName = String(name || "");
+  if (nameFn && signInName) { try { nameFn(signInName); } catch { /* only a warm-up */ } }
+}
+export function onSigningIn(fn) {
+  nameFn = typeof fn === "function" ? fn : null;
+  if (nameFn && signInName) { try { nameFn(signInName); } catch { /* only a warm-up */ } }
+}
+
 /** Test helper: forget everything. */
-export function resetSessionTokenBridge() { pending = null; readyFn = null; dropFn = null; }
+export function resetSessionTokenBridge() { pending = null; readyFn = null; dropFn = null; signInName = ""; nameFn = null; }

@@ -38,7 +38,7 @@ test("login: profile + roles load in ONE parallel round-trip (users in the backg
   // profile + roles are still ONE parallel read (src/auth/loginPipeline.js loadAccountCritical) and still awaited.
   assert.match(auth, /loadAccountCritical\(\{ uid: data\.user\.id, fetchProfile: \(\) => fetchUserById\(data\.user\.id\), fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers \}\)/);
   assert.match(auth, /\[profile, rolesMap\] = await withTimeout\(account\.critical, AUTH_TIMEOUT_MS\)/);
-  assert.match(read("src/auth/loginPipeline.js"), /const critical = Promise\.all\(\[fetchProfile\(uid\), fetchRoles\(\)\]\);/);
+  assert.match(read("src/auth/loginPipeline.js"), /const critical = Promise\.resolve\(\)\.then\(\(\) => Promise\.all\(\[fetchProfile\(uid\), fetchRoles\(\)\]\)\);/);
   assert.doesNotMatch(auth, /const profile = await fetchUserById/);
   assert.match(auth, /if \(event === "SIGNED_IN" && loginBusy\.current > 0\) return;/);
   assert.match(auth, /loginBusy\.current \+= 1;/);

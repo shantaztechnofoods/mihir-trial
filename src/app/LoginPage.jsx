@@ -183,8 +183,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
       return;
     }
     // the signed-in app downloads + starts while the auth call is in flight
-    // perf/login-fast-0102 — and the code of the page this login will land on, so it is not a second wait after.
-    loadApp().then((m) => m?.prefetchLandingFor?.(username)).catch(() => { /* main.jsx retries (and reloads once on a stale chunk) */ });
+    loadApp().catch(() => { /* main.jsx retries (and reloads once on a stale chunk) */ });
     setLoading(true);
     setError("");
     let result;
