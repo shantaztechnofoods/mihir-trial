@@ -80,6 +80,11 @@ async function mtCardSweep(p, who, errs) {
     const bad = await broken(p);
     ok(`${who}: Machine Tracker "${key}" cards render (no error boundary)`, !bad, bad);
     ok(`${who}: Machine Tracker "${key}" — no browser error`, errs.length === before, errs.slice(before).join(" ; "));
+    if (key === "dispatched") {   // 2027-01-01 18:54 (owner): the top Dispatched (N) opens a pop-up — it must render, then close (Escape)
+      ok(`${who}: Dispatched pop-up opens`, await p.locator("[data-dispatched-dialog]").count() === 1);
+      await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+      ok(`${who}: Dispatched pop-up closes with Escape`, await p.locator("[data-dispatched-dialog]").count() === 0);
+    }
     if (key === "active") {
       const cards = await p.locator(".mt-list-card[data-mt-mid]").count();
       if (who === "admin") ok(`${who}: Active Builds has machines in the seed`, value > 0, `tile shows ${value}`);

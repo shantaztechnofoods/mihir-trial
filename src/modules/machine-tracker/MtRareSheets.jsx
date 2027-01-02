@@ -19,8 +19,9 @@ import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { RPT_PERIODS } from "../reports/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";
 import { settleSave } from "./mtReliability.js";
+import { jobRaisedLine, jobDoneLine } from "./jobWho.js";   // 2027-01-01 18:39 (owner): who called an issue and who completed it
 
-export function IssueDetailSheet({ issuePopup, setExpanded, setFilter, setIssuePopup }) {
+export function IssueDetailSheet({ issuePopup, setExpanded, setFilter, setIssuePopup, users = [] }) {
           const items = issuePopup._showAll || [issuePopup];
           const fmtTime = (t) => { if (!t) return "—"; try { const d = new Date(t); return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }); } catch { return "—"; } };
           return (
@@ -48,6 +49,9 @@ export function IssueDetailSheet({ issuePopup, setExpanded, setFilter, setIssueP
                           {mm?.serialNo && <div><span className="text-slate-500">S/N:</span> <span className="font-mono text-slate-700">{mm.serialNo}</span></div>}
                           <div><span className="text-slate-500">To solve:</span> <span className="font-bold" style={{ color: "#b91c1c" }}>{p.assignedDepartment || "—"}</span></div>
                           <div><span className="text-slate-500">Reported by:</span> <span className="text-slate-700">{p.raisedInDepartment || "—"}</span></div>
+                          {/* 2027-01-01 18:39 (owner): the PERSON who called it, and who completed it */}
+                          <div className="col-span-2" data-issue-raised-by={p.id ?? idx}><span className="text-slate-500">Raised by:</span> <b className="text-slate-800">{jobRaisedLine(p, users) || "—"}</b></div>
+                          <div className="col-span-2" data-issue-done-by={p.id ?? idx}><span className="text-slate-500">Completed:</span> <b className={jobDoneLine(p, users) ? "text-emerald-700" : "text-amber-700"}>{jobDoneLine(p, users) || "Not done yet"}</b></div>
                           <div><span className="text-slate-500">When:</span> <span className="text-slate-700">{fmtTime(p.raisedAt)}</span></div>
                           {mm?.currentDepartment && <div><span className="text-slate-500">Now at:</span> <span className="text-slate-700">{mm.currentDepartment}</span></div>}
                           {p.priority && <div><span className="text-slate-500">Priority:</span> <span className="font-bold text-slate-800">{p.priority}</span></div>}

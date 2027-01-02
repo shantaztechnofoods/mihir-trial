@@ -6,7 +6,7 @@
 //                   gate pass), with Print gate pass, Photo and Undo dispatch (Admin / Super Admin, reason required).
 // Loaded on demand through dispatchLazy.jsx (MachinePage renders it with one line); the writes are handleDispatchMachine / handleUndoDispatch
 // (dispatchHandlers.js). api = { onDispatch, onUndo, canDo, currentUser, company } from App (null: render nothing).
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { rptFmtD } from "../../shared/printFormat.js";
@@ -124,6 +124,13 @@ function DispatchedRow({ machine, api, ui }) {
 export function DispatchPanel({ machineLog, api, ui, openSheet, staff = false }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  // 2027-01-01 18:41 / 18:54 (owner: "dispatch hue machine kaha show honge" · "dispatched k button ki placement upar rakhho"): the top
+  // "Dispatched (N)" button and the desk's "Open the full Dispatched list" open this section (event from MtDesk / MtNavSummary).
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener("mt-open-dispatched", onOpen);
+    return () => window.removeEventListener("mt-open-dispatched", onOpen);
+  }, []);
   if (!api || !api.onDispatch) return null;
   const allowed = canDispatch(api.canDo) || canUndoDispatch(api.currentUser);
   if (!allowed) return null;
