@@ -121,3 +121,11 @@ test("static: QR at the top-right of the details on all three sheets; print-safe
   const css = q.slice(q.indexOf("TC_VIDEO_QR_CSS ="), q.indexOf("export function TcHeadQr"));
   assert.ok(!css.includes(">"), "renderToStaticMarkup escapes '>' inside <style>: the print would lose the layout");
 });
+
+test("journey (owner 2027-01-02 13:36): videoLast — report steps, then the video, then the review", () => {
+  const a = E.tcJourney({ video: true, step: 0, steps: 8, videoLast: true });
+  const b = E.tcJourney({ video: true, step: 7, steps: 8, videoLast: true });
+  const c = E.tcJourney({ video: true, atVideo: true, step: 7, steps: 8, videoLast: true });
+  const d = E.tcJourney({ video: true, review: true, steps: 8, videoLast: true });
+  assert.ok(a < b && b < c && c < d && d < 1 && a > 0, JSON.stringify([a, b, c, d]));
+});

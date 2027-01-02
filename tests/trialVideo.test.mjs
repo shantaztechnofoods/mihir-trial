@@ -357,6 +357,7 @@ test("handler: skip → audit trial_video_skipped on every machine of the group,
 const J = await loadJsx({
   Sheet: "src/modules/trial-certificate/TrialCertificateSheet.jsx",
   Modal: "src/modules/trial-certificate/TrialCertificateModal.jsx",
+  Gate: "src/modules/trial-certificate/TcVideoGate.jsx",
 });
 const cert0 = { trialDate: "2026-12-14", trialByName: "Ravi", trialBySignature: "", checkPoints: {}, khakhraMode: {}, bakhriMode: {}, electricalLoad: {} };
 
@@ -381,20 +382,36 @@ test("sheet: QR at the top-right of the details (owner 2026-12-21 18:18) with 'S
   assert.ok(emb.includes(R.TV_QR_CAPTION), "inside the machine reports too");
 });
 
-test("form: local mode opens the form directly (unchanged); with an upload server the video gate comes first", () => {
+// 2027-01-02 (owner 13:36 "पहले ट्रायल रिपोर्ट भरेगा उसके बाद वो वीडियो अपलोड करेगा, देन सर्टिफिकेट जनरेट होगा"): new order — the report
+// opens first even with an upload server; the video step (same TcVideoGate, same rules) comes after "Preview Certificate", then confirm.
+test("form: local mode opens the form directly (unchanged); with an upload server the REPORT comes first, the video step after it", () => {
   const base = { machine: M, nowTick: Date.now(), workflow: { dept_durations: {} }, busy: false, onClose() {}, onSubmit() {} };
   const local = J.render(J.Modal.TrialCertificateModal, base);
   assert.ok(!local.includes("data-tv-gate") && local.includes("Machine &amp; Trial Details"));
   globalThis.window = { __erpTrialVideo: { invoke: async () => ({}) } };
   try {
-    const gated = J.render(J.Modal.TrialCertificateModal, base);
-    assert.ok(gated.includes('data-tv-gate="todo"') && gated.includes("Upload trial video") && gated.includes("Fill trial report"));
-    assert.ok(/data-tv-continue[^>]*disabled=""|disabled=""[^>]*data-tv-continue/.test(gated), "Fill trial report is locked until the upload");
+    const opened = J.render(J.Modal.TrialCertificateModal, base);
+    assert.ok(!opened.includes("data-tv-gate") && opened.includes("Machine &amp; Trial Details"), "the report opens first (owner 13:36)");
+    // the video step itself (after the report): same pickers, same lock, new words
+    const gb = { machine: M, members: null, currentUser: null, onSaveTrialVideo: null, video: null, onVideo() {}, onContinue() {}, onBusy() {} };
+    const gated = J.render(J.Gate.TcVideoGate, { ...gb, after: true });
+    assert.ok(gated.includes('data-tv-gate="todo"') && gated.includes("Upload trial video") && gated.includes("Step 2 of 3") && gated.includes("Check certificate"));
+    assert.ok(/data-tv-continue[^>]*disabled=""|disabled=""[^>]*data-tv-continue/.test(gated), "Check certificate is locked until the upload (or a recorded skip)");
     assert.ok(gated.includes('accept="video/*" capture="environment"'), "camera first on a phone");
-    assert.ok(!gated.includes("Machine &amp; Trial Details"), "the form is not shown before the video");
-    const done = J.render(J.Modal.TrialCertificateModal, { ...base, machine: { ...M, trialVideo: V1 } });
+    assert.ok(gated.includes("The certificate unlocks after the video is uploaded."));
+    const old = J.render(J.Gate.TcVideoGate, gb);
+    assert.ok(old.includes("Fill trial report") && old.includes("Step 1 of 2"), "the old words stay for after = false");
+    const done = J.render(J.Gate.TcVideoGate, { ...gb, after: true, video: V1 });
     assert.ok(done.includes('data-tv-gate="done"') && done.includes("Trial video saved in Google Drive"));
     assert.ok(!/data-tv-continue[^>]*disabled=""|disabled=""[^>]*data-tv-continue/.test(done));
+    const modal = readFileSync(new URL("../src/modules/trial-certificate/TrialCertificateModal.jsx", import.meta.url), "utf8");
+    assert.ok(/const toPreview = \(\) => showStage\(videoOn && !gateDone \? "video" : "preview"\)/.test(modal), "Preview Certificate goes through the video step when it is due");
+    assert.ok(/const gate = videoOn && !gateDone && stage === "video";/.test(modal) && modal.includes('setGateDone(true); showStage("preview");'), "after the video: the certificate preview + confirm");
+    assert.ok(modal.includes("if (videoOn && !tvValid(video) && !videoSkip)"), "Confirm still refuses without a video or a recorded skip");
+    // review L1 / L2 of #788: the report typed before the video is never lost by Cancel / ✕ / Esc on the video step
+    assert.ok(/if \(stage === "video" && escRef\.current && escRef\.current\.dirty\(\)\) \{ setDiscardAsk\(true\); return; \}/.test(modal), "L1: Cancel / ✕ on the video step asks Discard when the report has changes");
+    assert.ok(modal.indexOf("if (videoBusy && !stopArmed) { setStopArmed(true); return; }") < modal.indexOf('if (stage === "video" && escRef.current'), "L1: the 'still uploading' warning still comes first");
+    assert.ok(/escRef\.current = \{ ask: discardAsk, busy, videoBusy,/.test(modal) && modal.includes("if (st.busy || st.videoBusy) { e.stopImmediatePropagation(); e.preventDefault(); return; }"), "L2: Esc is ignored while the video uploads");
     const fix = J.render(J.Modal.TrialCertificateModal, { ...base, editOnly: true, initialCert: { trialByName: "A", trialVideo: V1 }, currentUser: { role: "Admin" }, onSaveTrialVideo: async () => ({ success: true }) });
     assert.ok(!fix.includes("data-tv-gate") && fix.includes('data-tv-panel="has"') && fix.includes("Replace video"), "a correction: video line + Admin Replace");
     const fixTrial = J.render(J.Modal.TrialCertificateModal, { ...base, editOnly: true, initialCert: { trialByName: "A", trialVideo: V1 }, currentUser: { role: "Trial" }, onSaveTrialVideo: async () => ({ success: true }) });

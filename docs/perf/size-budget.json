@@ -501,6 +501,11 @@
    "raw": 18348,
    "gz": 5811
   },
+  "src/modules/bom/BomPaperPreview.jsx": {
+   "kind": "page",
+   "raw": 6552,
+   "gz": 3321
+  },
   "src/modules/bom/BomWhyAsk.jsx": {
    "kind": "page",
    "raw": 4980,
@@ -830,6 +835,11 @@
    "kind": "page",
    "raw": 3920,
    "gz": 2259
+  },
+  "src/modules/trial-certificate/TcPaperAssist.jsx": {
+   "kind": "page",
+   "raw": 4708,
+   "gz": 2662
   },
   "src/modules/trial-certificate/TcPaperFields.jsx": {
    "kind": "page",

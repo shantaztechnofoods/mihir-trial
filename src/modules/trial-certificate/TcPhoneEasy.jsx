@@ -130,9 +130,9 @@ export function onEnterKey(e, a) {
   return true;
 }
 
-/** One thin bar at the top: how far along the whole job is (video → report steps → review). */
+/** One thin bar at the top: how far along the whole job is (report steps → video → review; owner 13:36). */
 export function TcEasyProgress({ a }) {
-  const pct = Math.round(tcJourney({ video: a.video, atVideo: a.gate, step: a.step, steps: a.n, review: a.stage !== "edit" }) * 100);
+  const pct = Math.round(tcJourney({ video: a.video, atVideo: a.gate, step: a.step, steps: a.n, review: a.stage === "preview", videoLast: true }) * 100);
   return (
     <div className="tc-easy-bar mb-2" role="progressbar" aria-label="Trial report progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} data-tc-easy-progress={pct}>
       <i style={{ width: `${pct}%` }} />

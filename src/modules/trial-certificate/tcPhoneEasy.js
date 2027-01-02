@@ -37,9 +37,12 @@ export const tcTypingStep = (sid) => !!sid && sid !== "details" && sid !== "chec
 export const tcNextBox = (idx, n) => (idx >= 0 && idx + 1 < n ? idx + 1 : -1);
 
 // 0..1 how far along the whole Trial → Ready job is: video (when asked), each report step, review.
-export function tcJourney({ video = false, atVideo = false, step = 0, steps = 1, review = false } = {}) {
+// 2027-01-02 (owner 13:36): videoLast = the new order (report steps → video → review); old order kept when false.
+export function tcJourney({ video = false, atVideo = false, step = 0, steps = 1, review = false, videoLast = false } = {}) {
   const total = (video ? 1 : 0) + Math.max(1, steps) + 1;
-  const done = atVideo && video ? 0 : review ? total - 1 : (video ? 1 : 0) + Math.max(0, Math.min(steps - 1, step));
+  const done = videoLast
+    ? (review ? total - 1 : atVideo && video ? Math.max(1, steps) : Math.max(0, Math.min(steps - 1, step)))
+    : atVideo && video ? 0 : review ? total - 1 : (video ? 1 : 0) + Math.max(0, Math.min(steps - 1, step));
   return Math.max(0, Math.min(1, (done + 0.5) / total));   // never empty, never full before Confirm
 }
 

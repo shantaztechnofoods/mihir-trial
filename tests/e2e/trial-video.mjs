@@ -1,4 +1,7 @@
-// Trial video before the Trial Certificate (owner 2026-12-14 17:56, approved 17:58). LOCAL TEST DATA ONLY.
+// Trial video of the Trial Certificate (owner 2026-12-14 17:56, approved 17:58). LOCAL TEST DATA ONLY.
+// 2027-01-02 (owner 13:36 "पहले ट्रायल रिपोर्ट भरेगा उसके बाद वो वीडियो अपलोड करेगा, देन सर्टिफिकेट जनरेट होगा"): NEW ORDER —
+// Finish Trial → Ready opens the REPORT; "Preview Certificate" goes to the video step (same rules below); after it, the
+// certificate preview + Confirm. Every video rule is checked unchanged.
 // Google Drive is MOCKED through the test seam window.__erpTrialVideo (same shape as supabase.functions.invoke
 // + one PUT per piece) — no network. Checks, at 390 (phone) and 1366 (laptop):
 //  - Finish Trial → Ready opens on "Upload trial video" (camera input accept="video/*" capture="environment"),
@@ -78,8 +81,21 @@ const which = await p.locator(".tc-form header").innerText().catch(() => "");
 const sn1 = (which.match(/SN-10[678]/) || ["SN-106"])[0];
 const id1 = Number(sn1.slice(-1));
 ok("phone: Finish Trial → Ready opens the certificate popup", opened && await p.getByText("Machine Trial Certificate").count() >= 1);
-ok("phone: step 1 is the trial video (gate), not the form", await p.locator('[data-tv-gate="todo"]').count() === 1 && await p.locator("[data-tc-step-title]").count() === 0
-  && await p.getByText("Machine & Trial Details").count() === 0);
+ok("phone: step 1 is the REPORT (owner 13:36), not the video", await p.locator("[data-tc-step-title]").count() === 1 && await p.locator("[data-tv-gate]").count() === 0);
+const drawSig = async () => {
+  await p.getByRole("button", { name: /Draw signature/ }).first().click(); await settle(p, 200);
+  const cv = p.locator(".tc-form canvas").last(); await cv.scrollIntoViewIfNeeded(); const bx = await cv.boundingBox();
+  await p.mouse.move(bx.x + 20, bx.y + bx.height * 0.7); await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(bx.x + 20 + i * (bx.width - 40) / 12, bx.y + bx.height * (i % 2 ? 0.3 : 0.7));
+  await p.mouse.up();
+  await p.getByRole("button", { name: "Save Signature" }).last().click(); await settle(p, 300);
+};
+await p.locator('[data-tc-step-dot="sign"]').click(); await settle(p, 300);
+await p.locator('input[placeholder="Name (required)"]').fill("Video Worker");
+await drawSig();
+await p.locator("[data-tc-next]").click(); await settle(p, 600);
+ok("phone: Preview Certificate → the video step comes next (step 2 of 3)", await p.locator('[data-tv-gate="todo"]').count() === 1 && /Step 2 of 3/i.test(await p.locator("[data-tv-gate]").innerText()) && await p.locator("[data-tc-step-title]").count() === 0);
+ok("phone: ← Back to report is there", await p.locator("[data-tv-back]").count() === 1);
 const up = p.locator("[data-tv-upload]");
 const upBox = await up.boundingBox();
 ok("phone: big 'Upload trial video' button, fully on screen", !!upBox && upBox.height >= 48 && upBox.x >= 0 && upBox.x + upBox.width <= 391 && /Upload trial video/.test(await up.innerText()), JSON.stringify(upBox));
@@ -125,18 +141,9 @@ ok("upload: 'Fill trial report' unlocked; Admin also sees Replace video", !(awai
 ok("phone: no sideways scroll (after upload)", await noSideScroll());
 if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/trial-video-done-390.png` }).catch(() => {});
 
-// Fill the report → preview shows the QR → confirm saves the certificate with the video
-await p.locator("[data-tv-continue]").click(); await settle(p, 500);
-ok("phone: the form opens after the video (step bar)", await p.locator("[data-tc-step-title]").count() === 1 && await p.locator("[data-tv-gate]").count() === 0);
-await p.locator('[data-tc-step-dot="sign"]').click(); await settle(p, 300);
-await p.locator('input[placeholder="Name (required)"]').fill("Video Worker");
-await p.getByRole("button", { name: /Draw signature/ }).first().click(); await settle(p, 200);
-const c = p.locator(".tc-form canvas").last(); await c.scrollIntoViewIfNeeded(); const bb = await c.boundingBox();
-await p.mouse.move(bb.x + 20, bb.y + bb.height * 0.7); await p.mouse.down();
-for (let i = 1; i <= 12; i++) await p.mouse.move(bb.x + 20 + i * (bb.width - 40) / 12, bb.y + bb.height * (i % 2 ? 0.3 : 0.7));
-await p.mouse.up();
-await p.getByRole("button", { name: "Save Signature" }).last().click(); await settle(p, 300);
-await p.locator("[data-tc-next]").click(); await settle(p, 600);
+// After the video → the certificate preview (QR) → confirm saves the certificate with the video
+await p.locator("[data-tv-continue]").click(); await settle(p, 600);
+ok("phone: after the video → the certificate preview (step 3)", await p.locator("[data-cert-confirm]").count() === 1 && await p.locator("[data-tv-gate]").count() === 0);
 const qr = p.locator("[data-tc-video-qr]");
 ok("preview: QR code with 'Scan to watch the trial video'", await qr.count() === 1 && /Scan to watch the trial video/.test(await qr.innerText()) && await qr.locator("svg path").count() === 1);
 ok("preview: QR encodes the Drive link", await qr.getAttribute("data-tc-video-qr") === "https://drive.google.com/file/d/1TrialVideoFileId0123456789/view?usp=drivesdk");
@@ -166,15 +173,25 @@ await p.setViewportSize({ width: 1366, height: 900 }); await settle(p, 700);
 // Drive NOT connected when the step opens → skipped at once, certificate filled and saved with the skip
 await p.evaluate(() => { window.__tv.mode = "off"; window.__tv.calls = []; window.__tv.puts = 0; });
 ok("laptop: Finish Trial → Ready (Drive not connected)", await openFinish(0));
+await settle(p, 500);
+ok("laptop: the report (tables) opens first", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1 && await p.locator("[data-tv-gate]").count() === 0);
+await signDesktop("Skip Worker");
+await p.getByRole("button", { name: "Preview Certificate →" }).click(); await settle(p, 500);
 await p.locator('[data-tv-skipped="not_connected"]').waitFor({ timeout: 8000 }).catch(() => {});
 const snSkip = await snOf();
 ok("laptop, not connected: amber skip shown at once, no upload button, Fill trial report enabled",
   await p.locator('[data-tv-gate="skipped"]').count() === 1 && await p.locator("[data-tv-upload]").count() === 0 && !(await p.locator("[data-tv-continue]").isDisabled()));
+// review L1 of #788: the report (name typed) is not lost by Cancel / ✕ on the video step — Discard asks first
+await p.locator("[data-tv-footer]").getByRole("button", { name: "Cancel" }).click(); await settle(p, 300);
+ok("laptop, video step: Cancel with a typed report asks 'Discard trial report?' (report not lost)", await p.locator("[data-tc-discard-ask]").count() === 1);
+await p.locator("[data-tc-keep-editing]").click(); await settle(p, 300);
+await p.locator('.tc-form header button[aria-label="Close"]').click(); await settle(p, 300);
+ok("laptop, video step: ✕ asks too; Keep editing stays on the video step", await p.locator("[data-tc-discard-ask]").count() === 1);
+await p.locator("[data-tc-keep-editing]").click(); await settle(p, 300);
+ok("laptop, video step: after Keep editing, still on the video step with the report kept", await p.locator('[data-tv-gate="skipped"]').count() === 1);
 await p.locator("[data-tv-continue]").click(); await settle(p, 500);
-ok("laptop, not connected: the form opens with the amber skip banner", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1
+ok("laptop, not connected: the preview opens with the amber skip banner", await p.locator("[data-cert-confirm]").count() === 1
   && /Trial video skipped — Google Drive not connected/.test(await p.locator("[data-tv-skip-banner]").innerText().catch(() => "")));
-await signDesktop("Skip Worker");
-await p.getByRole("button", { name: "Preview Certificate →" }).click(); await settle(p, 500);
 ok("laptop, not connected: no QR on the preview", await p.locator("[data-tc-video-qr]").count() === 0);
 await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 1200);
 const mSkip = await p.evaluate((sn) => JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.serialNo === sn), snSkip);
@@ -186,6 +203,8 @@ ok("laptop, not connected: nothing sent to Drive", await p.evaluate(() => window
 // Server down / not deployed → skipped (unreachable); then Drive back → Check again → upload required + works
 await p.evaluate(() => { window.__tv.mode = "down"; window.__tv.calls = []; window.__tv.puts = 0; window.__tv.dropPut = -1; });
 ok("laptop: last Trial machine's Finish Trial → Ready (server down)", await openFinish(0));
+await settle(p, 500);
+await p.getByRole("button", { name: "Preview Certificate →" }).click(); await settle(p, 500);
 await p.locator('[data-tv-skipped="unreachable"]').waitFor({ timeout: 8000 }).catch(() => {});
 const sn2 = await snOf();
 ok("laptop, server down: amber 'not reachable' skip, Fill trial report enabled", sn2 !== snSkip && sn2 !== sn1
@@ -194,15 +213,22 @@ await p.evaluate(() => { window.__tv.mode = "on"; });
 await p.locator("[data-tv-recheck]").click();
 await p.locator('[data-tv-gate="todo"]').waitFor({ timeout: 8000 }).catch(() => {});
 ok("laptop: server back → video required again", await p.locator("[data-tv-continue]").isDisabled() && await p.locator("[data-tv-upload]").isVisible());
-ok("laptop: no certificate tables before the video", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 0);
+ok("laptop: the video step shows no certificate tables", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 0);
 await p.locator('[data-tv-input="gallery"]').setInputFiles({ ...VIDEO, name: "clip.MOV", mimeType: "video/quicktime" });
 await p.locator("[data-tv-done]").waitFor({ timeout: 15000 }).catch(() => {});
 const s2 = await p.evaluate(() => window.__tv.calls.find((c) => c.action === "start"));
 ok("laptop: real extension kept (.mov)", !!s2 && s2.name === `M-10 ${sn2} ${today}.mov`, s2 && s2.name);
 await p.locator("[data-tv-continue]").click(); await settle(p, 500);
-ok("laptop: the desktop form (tables) opens after the video, no skip banner", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1 && await p.locator("[data-tv-skip-banner]").count() === 0);
+ok("laptop: after the video → the preview, no skip banner", await p.locator("[data-cert-confirm]").count() === 1 && await p.locator("[data-tv-skip-banner]").count() === 0);
+await p.getByRole("button", { name: /Back to Edit/ }).click(); await settle(p, 400);
+ok("laptop: Back to Edit → the report; Preview again skips the video step (already saved)", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1);
+await p.getByRole("button", { name: "Preview Certificate →" }).click(); await settle(p, 400);
+ok("laptop: straight to the preview the second time", await p.locator("[data-cert-confirm]").count() === 1 && await p.locator("[data-tv-gate]").count() === 0);
 if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/trial-video-form-1366.png` }).catch(() => {});
+await p.getByRole("button", { name: /Back to Edit/ }).click(); await settle(p, 400);
 await p.getByRole("button", { name: "Cancel" }).last().click(); await settle(p, 500);
+await p.locator("[data-tc-keep-editing], [data-tc-discard]").first().waitFor({ timeout: 1500 }).catch(() => {});
+if (await p.locator("[data-tc-discard]").count()) { await p.locator("[data-tc-discard]").click(); await settle(p, 400); }
 ok("laptop: Cancel closes; the uploaded link stays on the machine", await p.locator(".tc-form").count() === 0
   && await p.evaluate((sn) => !!JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.serialNo === sn && m.trialVideo && m.trialVideo.fileId === "FILE123"), sn2));
 

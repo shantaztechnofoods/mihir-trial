@@ -30,6 +30,7 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `TcTemplateSheet.jsx` (2026-12-14 owner 14:07: the A4 sheet of a templated certificate, rendered from its own `templateSnapshot`) | 160 |
 | `TcPaperFields.jsx` (2027-01-02 owner 11:32: the form of a BOM paper format — laptop = the paper's tables, phone = one page of per-row cards; loaded on demand) | 150 |
 | `TcPaperSheet.jsx` (2027-01-02 owner 11:32: the A4 sheet of a paper-format certificate, rendered from its own `paperFormat` like the paper) | 110 |
+| `TcPaperAssist.jsx` (2027-01-02 owner 13:46: filling help for the paper format — sticky "N of M filled", Show empty + tap-to-jump, "N boxes are empty" before Confirm; warn only; on demand) | 70 |
 | `TcJoinedMachines.jsx` (2026-12-14: `TcJoinedMachines` line on the sheet / print / reports, `TcJoinedBanner` on the form) | 30 |
 | `TcJoinedDetails.jsx` (2026-12-31 owner 16:56: on a joined set the form's banner + one Details block per machine — BOM, serial, where it is, Trial time target; loaded on demand by TrialCertificateModal; `SrmCertFields.jsx` is loaded on demand the same way since 2026-12-31) | 70 |
 | `SrmCertFields.jsx` — SRM fill step (fields only) | 195 |
