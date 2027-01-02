@@ -10,14 +10,14 @@ import { isStoresFreeTextJob } from "./partsArrivedIssue.js";
 // 2026-12-31 (owner 17:21 / 17:23): jobs assigned to Stores without an item code — own lazy chunk (size budget).
 import { StoreFreeParts } from "./storeFreePartsLazy.jsx";
 
-export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null, users, onReceive }) {
+export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null, users, onReceive, shortfallN = 0 }) {   // shortfallN: fix/scout-bugs-0102
   const rows = useMemo(() => storeToGiveList({ jobs, machines, items }), [jobs, machines, items]);
   const [ask, setAsk] = useState(null);
   const [busy, setBusy] = useState(null);
   const canIssue = !!onIssue && canDo("outward", "bom");
   const readyN = rows.filter((r) => r.ready).length;
   const freeN = jobs.filter(isStoresFreeTextJob).length;
-  const emptyText = useMemo(() => (freeN ? "Parts with no code are below." : toGiveEmptyText(jobs, rows)), [jobs, rows, freeN]);   // 2026-12-31 (bug hunt B); free-text Stores calls are listed below (owner 17:21)
+  const emptyText = useMemo(() => (freeN ? "Parts with no code are below." : toGiveEmptyText(jobs, rows, shortfallN)), [jobs, rows, freeN, shortfallN]);   // 2026-12-31 (bug hunt B); free-text Stores calls are listed below (owner 17:21)
 
   const issue = async (r) => {
     setBusy(r.jobId);

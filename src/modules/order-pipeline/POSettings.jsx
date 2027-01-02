@@ -241,13 +241,15 @@ export default function POSettings({ value, onChange, onPersist, isSuperAdmin = 
       <div className="col-span-12 sm:col-span-8 space-y-4">
 
         {/* Header strip with name + Active toggle */}
-        <div className="flex items-center justify-between gap-3 p-3 rounded-xl"
+        {/* fix/scout-bugs-0102 (scout B item 4): at 390 the two buttons squeezed the name to 31 px — the strip wraps and
+            the name takes the row and wraps instead of being cut. */}
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl flex-wrap" data-company-edit-head
              style={{ background: "rgba(26,31,46,0.04)", border: "1px solid rgba(26,31,46,0.07)" }}>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 basis-[180px]">
             <div className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.08em]">Editing</div>
-            <div className="text-[13px] font-black text-slate-900 truncate">{active.name || "(unnamed)"}</div>
+            <div className="text-[13px] font-black text-slate-900 break-words" data-company-edit-name>{active.name || "(unnamed)"}</div>
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
             {/* Per-company explicit Save — calls parent.handleSave(po) directly so the
                 fresh edits persist even if React hasn't flushed local state yet. */}
             {onPersist && (

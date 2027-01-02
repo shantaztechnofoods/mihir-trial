@@ -191,9 +191,9 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
   const readyN     = enriched.filter((i) => i.status === "green").length;
   const partialN   = enriched.filter((i) => i.status === "orange").length;
   const missingN   = enriched.filter((i) => i.status === "red").length;
-  const totalIssuing   = checkedE.reduce((s, i) => s + i.issueQty, 0);
-  const totalPending   = checkedE.reduce((s, i) => s + i.pendingQty, 0);
-  const totalOverIssue = checkedE.reduce((s, i) => s + (i.overQty || 0), 0);
+  const totalIssuing   = roundQty(checkedE.reduce((s, i) => s + i.issueQty, 0));   // fix/scout-bugs-0102: 0.1+0.2 showed "0.30000000000000004 units"
+  const totalPending   = roundQty(checkedE.reduce((s, i) => s + i.pendingQty, 0));
+  const totalOverIssue = roundQty(checkedE.reduce((s, i) => s + (i.overQty || 0), 0));
   const hasOverIssue   = checkedE.some((i) => (i.overQty || 0) > 0);
   // 2026-11-02 — a pending item added at BOM Outward needs an item name and a
   // pending quantity (Critical / Normal is always set). Blank rows are ignored.

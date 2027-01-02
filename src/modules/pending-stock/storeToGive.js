@@ -51,9 +51,14 @@ export function storeToGiveList({ jobs = [], machines = [], items = {} } = {}) {
 // 2026-12-31 (bug hunt B): the empty line says "Nothing is owed to any machine" ONLY when no part is owed at all.
 // When open owed-part jobs exist but none of their machines is in this screen's machine list (a machine not
 // loaded or not visible to this login), it says so instead of claiming nothing is owed.
-export function toGiveEmptyText(jobs = [], rows = []) {
+// fix/scout-bugs-0102 (scout B item 3): on Pending Stock the tiles below count the BOM shortfall rows
+// ("Missing Items 1", "Issue All Available (1)"); "Nothing is owed to any machine" above them read as the
+// opposite. With shortfallN > 0 the line points at those rows instead (same counts as the tiles).
+export function toGiveEmptyText(jobs = [], rows = [], shortfallN = 0) {
   if (Array.isArray(rows) && rows.length > 0) return "";
   const owed = (Array.isArray(jobs) ? jobs : []).filter(isIssuableOwedJob).length;
+  const short = Math.max(0, Math.floor(Number(shortfallN) || 0));
+  if (owed === 0 && short > 0) return `No hand-over part to give. ${short} missing item${short === 1 ? " is" : "s are"} listed below.`;
   if (owed === 0) return "Nothing is owed to any machine. Parts not issued at BOM Outward show here.";
   return `${owed} part${owed === 1 ? " is" : "s are"} owed to machines not shown on this screen.`;
 }

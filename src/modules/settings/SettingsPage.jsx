@@ -294,7 +294,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   const tab = activeTab.id;
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 overflow-y-auto settings-page">{/* settings-page: fix/scout-bugs-0102 — the phone subtitle wraps (settings.css) */}
       <Topbar title={pageTitle} subtitle={`${activeTab.desc} · Build ${APP_BUILD}`} themeSwitch={false}>
         {isDirty && !saved && (
           <span className="text-[10px] font-bold px-2.5 py-1 rounded-full"

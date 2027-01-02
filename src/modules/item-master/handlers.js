@@ -63,14 +63,22 @@ export function createItemMasterHandlers(shell) {
     return { success: true, item: res.item, mediaStripped: !!res.mediaStripped };
   };
 
+  // fix/scout-bugs-0102 (scout A item 3): a THROWN itemUpdate (network drop) was an unhandled rejection — no
+  // saveFailed, no red "Not saved" message. Same as createItemRow: a throw becomes { success:false } → saveFailed.
+  const itemUpdateSafe = async (...args) => {
+    try { return await itemUpdate(...args); } catch (e) { return { success: false, error: e?.message || String(e) }; }
+  };
   const handleUpdateItemRow = (origCode, origCategory, updatedItem, newCategory) => {
     if (denied("edit")) return Promise.resolve(refuse("Item update", "you do not have permission to edit items."));
-    return locked(`item-update:${origCategory}:${origCode}`, () => updateItemRow(origCode, origCategory, updatedItem, newCategory));
+    // fix/scout-bugs-0102 (scout A item 2): the edit ALSO holds the item's archive/restore key, so an edit racing an
+    // Archive of the same item gets "Already saving" instead of putting the archived row back on screen. The
+    // item-update key stays (the bulk import below holds it), so edit vs import is still one write at a time.
+    return locked(`item-archive-state:${origCode}`, () => locked(`item-update:${origCategory}:${origCode}`, () => updateItemRow(origCode, origCategory, updatedItem, newCategory)));
   };
   const updateItemRow = async (origCode, origCategory, updatedItem, newCategory) => {
     console.info("[App] handleUpdateItemRow", { origCode, origCategory, newCode: updatedItem.code, newCategory });
     const before = (items[origCategory] || []).find((i) => i.code === origCode);
-    const res = await itemUpdate(origCode, origCategory, updatedItem, newCategory);
+    const res = await itemUpdateSafe(origCode, origCategory, updatedItem, newCategory);
     if (!res.success) { saveFailed("Item update", res.error); return { success: false, error: res.error }; }
     const target = newCategory || origCategory;
     setItems((prev) => {
