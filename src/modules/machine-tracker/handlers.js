@@ -380,7 +380,7 @@ export function createMachineTrackerHandlers(shell) {
     // though our optimistic copy still shows it free. A fresh single-row read
     // catches that before we create a duplicate handover. Null (local mode or
     // read error) falls through to the optimistic check above.
-    const oneSave = !retryOfSend && !adopt && isSupabaseEnabled() ? await loadOneSave().then((m) => (m.oneSaveReady("finish") ? m : null), () => null) : null; const lockState = oneSave ? null : await fetchMachineLockState(machineId);   // 2027-01-01 (migration 125): a first send goes in ONE call (this lock check runs inside it)
+    const oneSave = !retryOfSend && !adopt && !finishArgs.oldPath && isSupabaseEnabled() ? await loadOneSave().then((m) => (m.oneSaveReady("finish") ? m : null), () => null) : null; const lockState = oneSave ? null : await fetchMachineLockState(machineId);   // 2027-01-01 (migration 125): a first send goes in ONE call (this lock check runs inside it)
     if (lockState && lockState.pendingHandoverId) {
       transferringRef.current.delete(machineId);
       return { success: false, error: "Another operator just moved this machine. Refresh to see its current stage." };
@@ -456,7 +456,7 @@ export function createMachineTrackerHandlers(shell) {
       if (!isAdmin) return { success: false, error: "Only an admin can assign an Acting Main Employee." };
       if (actingMainEmployeeId !== mainEmployeeId) return { success: false, error: "The Acting Main Employee must be the Main Employee who signs." };
     }
-    if (oneSave) { const one = await oneSave.finishOneSave({ ...finishArgs, shell, machine, adoptMatch, payload, workedBySnapshot, safeWorkedBy, waAlertTime }); if (!one.missing) return one.result; transferringRef.current.delete(machineId); guard.added = false; return finishTransferInner(guard, { ...finishArgs, onStarted: null }); }   // 2027-01-01 (owner 16:08, migration 125): ONE server call — hand-over + machine link + audit rows + checklist + owed jobs in one transaction (oneSave.js); function missing → this send re-runs on the old path below
+    if (oneSave) { const one = await oneSave.finishOneSave({ ...finishArgs, shell, machine, adoptMatch, payload, workedBySnapshot, safeWorkedBy, waAlertTime }); if (!one.missing) return one.result; transferringRef.current.delete(machineId); guard.added = false; return finishTransferInner(guard, { ...finishArgs, onStarted: null, oldPath: true }); }   // 2027-01-01 (owner 16:08, migration 125): ONE server call — hand-over + machine link + audit rows + checklist + owed jobs in one transaction (oneSave.js); function missing → this send re-runs on the old path below
     // 2026-12-06 (weak-wifi safety) — idempotent create. A retry of an
     // attempted send looks first (fresh DB read) and adopts its own pending
     // hand-over; a read error refuses rather than risk a second row. A create

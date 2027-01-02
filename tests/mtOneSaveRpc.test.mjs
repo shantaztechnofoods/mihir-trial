@@ -42,11 +42,12 @@ const fakeClient = {
   channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: () => {},
 };
 let supaOn = true;
+let clientOn = true;
 mock.module(new URL("../src/config/env.js", import.meta.url).href, {
   namedExports: { isSupabaseEnabled: () => supaOn, IS_PROD: false, SUPABASE_URL: "https://stub.supabase.co", SUPABASE_ANON_KEY: "stub",
     USE_SUPABASE: true, ALLOW_DEMO: false, APP_NAME: "test", APP_ENV: "test", ENABLED_MODULES_ENV: "", ERP_INSTANCE: "trial" },
 });
-mock.module(new URL("../src/supabase/client.js", import.meta.url).href, { namedExports: { getSupabase: () => fakeClient, probeSupabase: async () => ({ ok: true }) } });
+mock.module(new URL("../src/supabase/client.js", import.meta.url).href, { namedExports: { getSupabase: () => (clientOn ? fakeClient : null), probeSupabase: async () => ({ ok: true }) } });
 const PJ = await import("../src/modules/pending-jobs/pendingJobs.js");
 mock.module(new URL("../src/modules/pending-jobs/index.js", import.meta.url).href, { namedExports: { ...PJ } });
 mock.module(new URL("../src/modules/whatsapp/index.js", import.meta.url).href, { namedExports: { waAlertTime: () => "" } });
@@ -167,6 +168,16 @@ test("finish: a retry of an attempted send does NOT use the one call (the old ad
   assert.ok(!calls.some((c) => c.kind === "rpc" && c.name === O.FINISH_RPC), "same send key → the old idempotent path (looks for the earlier hand-over first)");
 });
 
+test("finish: no Supabase client → the old path runs ONCE (the re-run never tries the one call again, no loop)", async () => {
+  reset(); clientOn = false;
+  try {
+    const { h } = statefulShell({ handovers: [], machineLog: [machine()], user: MECH });
+    const r = await quiet(() => Promise.race([h.handleFinishTransfer(finishArgs()), new Promise((res) => realSetTimeout(() => res("HUNG"), 8000))]));
+    assert.notEqual(r, "HUNG", "the send must finish");
+    assert.equal(typeof r.success, "boolean");
+  } finally { clientOn = true; }
+});
+
 // ── Accept ───────────────────────────────────────────────────────────────────
 test("accept: migration 125 applied → ONE request; card, machine, jobs, rating updated from the answer", async () => {
   reset();
@@ -265,9 +276,9 @@ test("missing-function and definite-error detection", () => {
 
 test("wiring: handlers use the one call only for a first send / a fresh accept with Supabase on; migration + rollback exist", () => {
   const H = readSrc("src/modules/machine-tracker/handlers.js").replace(/ \/\/ .*$/gm, "");   // code only: a call left inside a comment must fail
-  assert.match(H, /const oneSave = !retryOfSend && !adopt && isSupabaseEnabled\(\)/);
+  assert.match(H, /const oneSave = !retryOfSend && !adopt && !finishArgs\.oldPath && isSupabaseEnabled\(\)/);
   assert.match(H, /if \(!resumeAccept && isSupabaseEnabled\(\)\) \{ const one = await loadOneSave\(\)/);
-  assert.match(H, /return finishTransferInner\(guard, \{ \.\.\.finishArgs, onStarted: null \}\)/, "missing → the same send re-runs on the old path");
+  assert.match(H, /return finishTransferInner\(guard, \{ \.\.\.finishArgs, onStarted: null, oldPath: true \}\)/, "missing → the same send re-runs on the old path, once (never loops)");
   const S = readFileSync(new URL("../supabase/migrations/125_mt_one_save_rpc.sql", import.meta.url), "utf8");
   for (const f of ["public.mt_finish_transfer_v1(jsonb)", "public.mt_accept_handover_v1(jsonb)"]) {
     assert.ok(S.includes(`REVOKE ALL ON FUNCTION ${f} FROM PUBLIC, anon;`), f + " revoked from anon");

@@ -258,5 +258,17 @@ SELECT pg_temp.chk('Production Head cannot accept into Ready in one call (never 
 SELECT pg_temp.chk('…the direct update is refused too (parity)', pg_temp.q_try(:PH, $q$UPDATE public.handover_events SET status='accepted', accepted_by=auth.uid(), accepted_at=now() WHERE id=12600 AND status='pending'$q$) <> 'OK 1');
 SELECT pg_temp.chk('Ready hand-over for 1260 still pending, machine still in Trial', (SELECT status FROM public.handover_events WHERE id = 12600) = 'pending' AND (SELECT stage FROM public.machine_log WHERE id = 1260) = 'Trial');
 
+-- ── Direct Production accept (118): BOM Issued → Assembly while the machine already sits in Assembly, linked ──
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (1261,'M-10','K','SN-1261','Assembly','active',current_date,'[]','Assembly');
+INSERT INTO public.handover_events (id,machine_id,bom_key,serial_no,from_department,to_department,sent_by,sent_at,expected_duration_minutes,actual_duration_minutes,status,accept_timeout_minutes,release_required)
+  VALUES (12610,1261,'M-10','SN-1261','BOM Issued','Assembly',:SA,now(),0,0,'pending',120,false);
+UPDATE public.machine_log SET pending_handover_id = 12610 WHERE id = 1261;
+CREATE TEMP TABLE t_dir AS SELECT pg_temp.acc(:ASM, pg_temp.acc_payload(:ASM,12610,'Assembly','BOM Issued',1261) - 'jobs' - 'rating') AS r;
+SELECT pg_temp.chk('Direct Production: Assembly staff accepts in one call (machine link cleared, one history line, audit)',
+  (SELECT r FROM t_dir) NOT LIKE 'ERR%' AND ((SELECT r FROM t_dir)::jsonb) @> '{"ok":true,"already_moved":false,"audit_ok":true}'
+  AND EXISTS (SELECT 1 FROM public.machine_log WHERE id = 1261 AND stage = 'Assembly' AND pending_handover_id IS NULL AND jsonb_array_length(history) = 1)
+  AND (SELECT status FROM public.handover_events WHERE id = 12610) = 'accepted');
+
 SELECT count(*) FILTER (WHERE ok) || ' PASSED' FROM t_results;
 SELECT count(*) FILTER (WHERE NOT ok) || ' FAILED' FROM t_results;
