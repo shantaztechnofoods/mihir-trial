@@ -44,6 +44,7 @@ inward-outward-stock 17
 item-media 31
 item-sheet-io 72
 joined-one-card 66
+joined-one-card-2 124
 keyboard-rows-cards 20
 live-sync 44
 login-ease 70
