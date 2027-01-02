@@ -87,6 +87,11 @@ const issue = async (p, key, sn) => {
 const showAll = async (p) => { for (let i = 0; i < 4; i++) { const more = p.getByRole("button", { name: /^Show all/ }); if (!(await more.count())) break; await more.first().click().catch(() => {}); await settle(p, 500); } };
 // The card control of machine id (Active Builds card or detail), scrolled into view.
 const ctl = (p, sel) => p.locator(sel).first();
+// 2027-01-02 (owner 14:35): on a phone a joined member's full card opens from its row — open the row that holds `sel`
+const reveal = async (p, sel) => {
+  const row = p.locator(`[data-mt-group-member]:not([data-open]):has(${sel}) > [data-mt-group-row]`).first();
+  if (await row.count()) { await row.click().catch(() => {}); await settle(p, 300); }
+};
 const smallText = (p, root) => p.evaluate((sel) => {
   const s = document.querySelector(sel); if (!s) return ["missing"];
   return [...s.querySelectorAll("*")].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().width > 0 && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim().slice(0, 24));
@@ -167,6 +172,7 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
 
   // ── Unjoin splits the merged card back into two cards ──
   p.once("dialog", (d) => d.accept().catch(() => {}));
+  await reveal(p, '[data-trial-unjoin="24"]');
   await ctl(p, '[data-trial-unjoin="24"]').scrollIntoViewIfNeeded().catch(() => {});
   await tap(p, ctl(p, '[data-trial-unjoin="24"]')); await settle(p, 800); await showAll(p);
   ok(tag + "Unjoin splits it: 24 and 25 are two separate cards again", (await group([24, 25]).count()) === 0 && !(await inGroup(24)) && !(await inGroup(25)) && await p.locator('[data-mt-mid="24"]').count() === 1 && await p.locator('[data-mt-mid="25"]').count() === 1);
@@ -197,11 +203,14 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   ok(tag + "they show as one merged card", (await gx.count()) === 1);
   const dl = ((await gx.locator("[data-mt-group-dept]").allTextContents().catch(() => [])) || []).map((t) => t.replace(/\s+/g, " ").trim());
   ok(tag + "different departments → one line per member (X-1: Trial, M-10: Mechanical)", dl.includes("X-1: Trial") && dl.includes("M-10: Mechanical"), JSON.stringify(dl));
-  ok(tag + "ONE Finish → Ready, disabled, says it waits for M-10 in Mechanical", (await gx.getByRole("button", { name: /Finish → Ready/ }).count()) === 1 && !(await gx.locator("[data-mt-group-finish]").isEnabled().catch(() => true)) && /Waits for M-10 \(Mechanical\)/.test(await gx.locator("[data-mt-group-wait]").textContent().catch(() => "") || ""));
+  ok(tag + "ONE Finish → Ready, disabled, says it waits for M-10 in Mechanical", (await gx.getByRole("button", { name: /Finish → Ready/ }).count()) === 1 && !(await gx.locator("[data-mt-group-finish]").isEnabled().catch(() => true)) && /Waits for M-10 \(now in Mechanical — must reach Trial\)/.test(await gx.locator("[data-mt-group-wait]").textContent().catch(() => "") || ""));
+  await reveal(p, '[data-mt-mid="21"] button[data-act="main"]');
   ok(tag + "the Mechanical member keeps its own Finish → Electrical inside the card", (await gx.locator('[data-mt-mid="21"] button[data-act="main"]').textContent().catch(() => "") || "").includes("Finish → Electrical"));
+  await reveal(p, '[data-trial-unjoin="21"]');
   ok(tag + "Unjoin is offered for the cross-department group", await visible(p.locator('[data-trial-unjoin="21"]')));
 
   // ── the joined Mechanical member adds R-10 (Electrical) as the 3rd ──
+  await reveal(p, '[data-trial-join="21"]');
   const jb2 = ctl(p, '[data-trial-join="21"]');
   ok(tag + "joined card with room and an eligible machine shows Join (on the member)", await visible(jb2));
   if (await visible(jb2)) { await jb2.scrollIntoViewIfNeeded().catch(() => {}); await tap(p, jb2); await tap(p, p.locator('[data-trial-join-pick="22"]')); await settle(p, 600); await showAll(p); }
